@@ -246,8 +246,9 @@ echo 20000000 > /proc/sys/walt/sched_task_unfilter_period
 echo 1 > /proc/sys/walt/sched_conservative_pl
 else
 # PELT and schedutil, with sched_walt.disable=1: the kernel already boots
-# with schedutil and fast PELT (sched_pelt_multiplier=4), so only make sure
-# of the governor
+# with schedutil, a 16 ms PELT half-life (sched_pelt_multiplier=2) and the
+# sched-wlt module clocking the CPUs from window load, so only make sure of
+# the governor
 for policy in /sys/devices/system/cpu/cpufreq/policy*; do
 	echo "schedutil" > $policy/scaling_governor
 done
