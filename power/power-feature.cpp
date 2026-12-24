@@ -6,20 +6,12 @@
  */
 
 #include <aidl/vendor/aospa/power/BnPowerFeature.h>
-#include <android-base/file.h>
+#include <android-base/unique_fd.h>
 #include <android-base/logging.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
-#include <unistd.h>
 
-// defines from drivers/input/touchscreen/xiaomi/xiaomi_touch.h
-#define SET_CUR_VALUE 0
-#define Touch_Doubletap_Mode 14
-
-#define TOUCH_DEV_PATH "/dev/xiaomi-touch"
-#define TOUCH_ID 0
-#define TOUCH_MAGIC 0x5400
-#define TOUCH_IOC_SETMODE TOUCH_MAGIC + SET_CUR_VALUE
+#include "TouchCommand.h"
 
 namespace aidl {
 namespace vendor {
@@ -29,14 +21,24 @@ namespace power {
 bool setDeviceSpecificFeature(Feature feature, bool enabled) {
     switch (feature) {
         case Feature::DOUBLE_TAP: {
-            int fd = open(TOUCH_DEV_PATH, O_RDWR);
-            if (fd < 0) {
-                PLOG(ERROR) << "Failed to open " << TOUCH_DEV_PATH;
-                return true;
+            ::android::base::unique_fd fd(open("/dev/xiaomi-touch", O_RDWR | O_CLOEXEC));
+            if (fd.get() < 0) {
+                PLOG(ERROR) << "Cannot open /dev/xiaomi-touch";
+                return false;
             }
-            int arg[3] = {TOUCH_ID, Touch_Doubletap_Mode, enabled ? 1 : 0};
-            ioctl(fd, TOUCH_IOC_SETMODE, &arg);
-            close(fd);
+            auto command = redwood::doubleTapCommand(enabled);
+            const int rc = ioctl(fd.get(), redwood::kSetCurrentValue, command.data());
+            if (rc < 0) {
+                PLOG(ERROR) << "Cannot set double tap to wake";
+                return false;
+            }
+            // A partial copy returns a positive byte count. The driver reports
+            // the actual setModeValue status in the first word on success.
+            if (rc != 0 || command[0] < 0) {
+                LOG(ERROR) << "Touch command failed, uncopied bytes=" << rc
+                           << ", driver status=" << command[0];
+                return false;
+            }
             return true;
         }
         default:
