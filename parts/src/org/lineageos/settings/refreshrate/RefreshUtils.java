@@ -20,7 +20,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.UserHandle;
-import android.view.Display;
 
 import android.provider.Settings;
 import androidx.preference.PreferenceManager;
@@ -28,155 +27,78 @@ import androidx.preference.PreferenceManager;
 public final class RefreshUtils {
 
     private static final String REFRESH_CONTROL = "refresh_control";
-    private static final String REFRESH_SERVICE = "refresh_service";
 
     private static final String KEY_PEAK_REFRESH_RATE = "peak_refresh_rate";
     private static final String KEY_MIN_REFRESH_RATE = "min_refresh_rate";
-    private Context mContext;
+    private final Context mContext;
 
     protected static final int STATE_DEFAULT = 0;
     protected static final int STATE_MEDIUM = 1;
     protected static final int STATE_HIGH = 2;
     protected static final int STATE_EXTREME = 3;
 
-    private static final float REFRESH_STATE_DEFAULT = 120f;
-    private static final float REFRESH_STATE_MEDIUM = 60f;
-    private static final float REFRESH_STATE_HIGH = 90f;
-    private static final float REFRESH_STATE_EXTREME = 120f;
-
-    private static final String REFRESH_MEDIUM = "refresh.medium";
-    private static final String REFRESH_HIGH = "refresh.high=";
-    private static final String REFRESH_EXTREME = "refresh.extreme=";
-
-    private static boolean isAppInList = false;
-    private static float defaultMaxRate;
-    private static float defaultMinRate;
-
-    private SharedPreferences mSharedPrefs;
+    private final SharedPreferences mPrefs;
+    private String mSaved;
+    private RefreshPolicy mPolicy;
+    private RefreshPolicy.Range mBaseline;
+    private RefreshPolicy.Range mApplied;
 
     protected RefreshUtils(Context context) {
-        mSharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
+        mPrefs = PreferenceManager.getDefaultSharedPreferences(context);
         mContext = context;
     }
 
-    public static void initialize(Context context) {
-        defaultMaxRate = Settings.System.getFloat(context.getContentResolver(), KEY_PEAK_REFRESH_RATE, REFRESH_STATE_DEFAULT);
-        defaultMinRate = Settings.System.getFloat(context.getContentResolver(), KEY_MIN_REFRESH_RATE, REFRESH_STATE_DEFAULT);
-
-        if (isServiceEnabled(context))
-            startService(context);
-        else
-            setDefaultRefreshRate(context);
-    }
-
-    public static void startService(Context context) {
-        context.startServiceAsUser(new Intent(context, RefreshService.class),
-                UserHandle.CURRENT);
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putString(REFRESH_SERVICE, "true").apply();
-    }
-
-    protected static void stopService(Context context) {
-        context.stopService(new Intent(context, RefreshService.class));
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putString(REFRESH_SERVICE, "false").apply();
-    }
-
-    protected static boolean isServiceEnabled(Context context) {
-        return true;
-    }
-
-    private void writeValue(String profiles) {
-        mSharedPrefs.edit().putString(REFRESH_CONTROL, profiles).apply();
-    }
-
-    private String getValue() {
-        String value = mSharedPrefs.getString(REFRESH_CONTROL, null);
-
-        if (value == null || value.isEmpty()) {
-            value = REFRESH_MEDIUM + ":" + REFRESH_HIGH + ":" + REFRESH_EXTREME;
-            writeValue(value);
+    private RefreshPolicy policy() {
+        String saved = mPrefs.getString(REFRESH_CONTROL, "");
+        if (!saved.equals(mSaved)) {
+            mPolicy = new RefreshPolicy(saved);
+            mSaved = saved;
         }
-        return value;
+        return mPolicy;
+    }
+
+    public static void initialize(Context context) {
+        if (!new RefreshUtils(context).policy().isEmpty()) {
+            context.startServiceAsUser(new Intent(context, RefreshService.class), UserHandle.CURRENT);
+        }
     }
 
     protected void writePackage(String packageName, int mode) {
-        String value = getValue();
-        value = value.replace(packageName + ",", "");
-        String[] modes = value.split(":");
-        String finalString;
-
-        switch (mode) {
-            case STATE_MEDIUM:
-                modes[0] = modes[0] + packageName + ",";
-                break;
-            case STATE_HIGH:
-                modes[1] = modes[1] + packageName + ",";
-                break;
-            case STATE_EXTREME:
-                modes[2] = modes[2] + packageName + ",";
-                break;
+        RefreshPolicy profiles = policy();
+        profiles.set(packageName, mode);
+        mPrefs.edit().putString(REFRESH_CONTROL, profiles.encode()).apply();
+        if (profiles.isEmpty()) {
+            mContext.stopService(new Intent(mContext, RefreshService.class));
+        } else {
+            initialize(mContext);
         }
-
-        finalString = modes[0] + ":" + modes[1] + ":" + modes[2];
-
-        writeValue(finalString);
     }
 
     protected int getStateForPackage(String packageName) {
-        String value = getValue();
-        String[] modes = value.split(":");
-        int state = STATE_DEFAULT;
-        if (modes[0].contains(packageName + ",")) {
-            state = STATE_MEDIUM;
-        } else if (modes[1].contains(packageName + ",")) {
-            state = STATE_HIGH;
-        } else if (modes[2].contains(packageName + ",")) {
-            state = STATE_EXTREME;
-        }
-        return state;
+        return policy().state(packageName);
     }
 
-    protected static void setDefaultRefreshRate(Context context) {
-        Settings.System.putFloat(context.getContentResolver(), KEY_PEAK_REFRESH_RATE, defaultMaxRate);
-        Settings.System.putFloat(context.getContentResolver(), KEY_MIN_REFRESH_RATE, defaultMinRate);
+    static RefreshPolicy.Range read(Context context) {
+        return new RefreshPolicy.Range(
+                Settings.System.getFloat(context.getContentResolver(), KEY_MIN_REFRESH_RATE, 120f),
+                Settings.System.getFloat(context.getContentResolver(), KEY_PEAK_REFRESH_RATE, 120f));
     }
 
-    protected void setRefreshRate(String packageName) {
-        String value = getValue();
-        String modes[];
+    static void apply(Context context, RefreshPolicy.Range current, RefreshPolicy.Range target) {
+        current.transitionTo(target, (peak, value) -> Settings.System.putFloat(
+                context.getContentResolver(), peak ? KEY_PEAK_REFRESH_RATE : KEY_MIN_REFRESH_RATE, value));
+    }
 
-        if (!isAppInList) {
-            defaultMaxRate = Settings.System.getFloat(mContext.getContentResolver(), KEY_PEAK_REFRESH_RATE, REFRESH_STATE_DEFAULT);
-            defaultMinRate = Settings.System.getFloat(mContext.getContentResolver(), KEY_MIN_REFRESH_RATE, REFRESH_STATE_DEFAULT);
+    void setRefreshRate(String packageName) {
+        int peak = packageName == null ? 0 : policy().peak(packageName);
+        if (peak == 0 && mApplied == null) return;
+        RefreshPolicy.Range current = read(mContext);
+        // Respect changes from Quick Settings or Display settings while a profile was active.
+        if (mApplied == null || current.min != mApplied.min || current.peak != mApplied.peak) {
+            mBaseline = current;
         }
-
-        float minrate = defaultMinRate;
-        float maxrate = defaultMaxRate;
-
-        if (value != null) {
-            modes = value.split(":");
-            if (modes[0].contains(packageName + ",")) {
-                maxrate = REFRESH_STATE_MEDIUM;
-                if ( minrate > maxrate){
-                minrate = maxrate;
-                }
-                isAppInList = true;
-                } else if (modes[1].contains(packageName + ",")) {
-                maxrate = REFRESH_STATE_HIGH;
-                if ( minrate > maxrate){
-                minrate = maxrate;
-                }
-                isAppInList = true;
-                } else if (modes[2].contains(packageName + ",")) {
-                maxrate = REFRESH_STATE_EXTREME;
-                if ( minrate > maxrate){
-                minrate = maxrate;
-                }
-                isAppInList = true;
-            } else {
-                isAppInList = false;
-            }
-        }
-        Settings.System.putFloat(mContext.getContentResolver(), KEY_PEAK_REFRESH_RATE, maxrate);
-        Settings.System.putFloat(mContext.getContentResolver(), KEY_MIN_REFRESH_RATE, minrate);
+        RefreshPolicy.Range target = mBaseline.override(peak);
+        apply(mContext, current, target);
+        mApplied = peak == 0 ? null : target;
     }
 }

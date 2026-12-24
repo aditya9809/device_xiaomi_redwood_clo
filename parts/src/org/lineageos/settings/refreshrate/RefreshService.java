@@ -16,18 +16,18 @@
 
 package org.lineageos.settings.refreshrate;
 
-import android.app.ActivityManager;
 import android.app.ActivityTaskManager;
 import android.app.ActivityTaskManager.RootTaskInfo;
 import android.app.IActivityTaskManager;
 import android.app.Service;
 import android.app.TaskStackListener;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.PowerManager;
 import android.os.IBinder;
 import android.util.Log;
 import android.os.RemoteException;
@@ -35,83 +35,92 @@ import android.os.RemoteException;
 public class RefreshService extends Service {
 
     private static final String TAG = "RefreshService";
-    private static final boolean DEBUG = true;
-
-    private String mPreviousApp;
+    private final HandlerThread mThread = new HandlerThread(TAG);
+    private Handler mWorker;
     private RefreshUtils mRefreshUtils;
-    private IActivityTaskManager mActivityTaskManager;
+    private IActivityTaskManager mTasks;
+    private String mPreviousApp;
+
+    private final Runnable mUpdate = () -> {
+        try {
+            if (!getSystemService(PowerManager.class).isInteractive()) {
+                mRefreshUtils.setRefreshRate(null);
+                mPreviousApp = null;
+                return;
+            }
+            RootTaskInfo info = mTasks.getFocusedRootTaskInfo();
+            if (info == null || info.topActivity == null) return;
+            String pkg = info.topActivity.getPackageName();
+            if (!pkg.equals(mPreviousApp)) {
+                mRefreshUtils.setRefreshRate(pkg);
+                mPreviousApp = pkg;
+            }
+        } catch (RemoteException e) {
+            Log.w(TAG, "Could not read foreground task", e);
+        }
+    };
+
+    private void scheduleUpdate() {
+        mWorker.removeCallbacks(mUpdate);
+        mWorker.post(mUpdate);
+    }
+
     private final TaskStackListener mTaskListener = new TaskStackListener() {
         @Override
         public void onTaskStackChanged() {
-            try {
-                final RootTaskInfo info = mActivityTaskManager.getFocusedRootTaskInfo();
-                if (info == null || info.topActivity == null) {
-                    return;
-                }
-                String foregroundApp = info.topActivity.getPackageName();
-                if (!foregroundApp.equals(mPreviousApp)) {
-                    mRefreshUtils.setRefreshRate(foregroundApp);
-                    mPreviousApp = foregroundApp;
-                }
-            } catch (Exception e) {}
-            }
-        };
+            scheduleUpdate();
+        }
+    };
 
-    private BroadcastReceiver mIntentReceiver = new BroadcastReceiver() {
+    private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            mPreviousApp = "";
-            mRefreshUtils.setDefaultRefreshRate(context);
+            scheduleUpdate();
         }
     };
 
     @Override
     public void onCreate() {
-        if (DEBUG) Log.d(TAG, "Creating service");
-        mRefreshUtils = new RefreshUtils(this);
-        mRefreshUtils.setDefaultRefreshRate(this);
-        try {
-            mActivityTaskManager = ActivityTaskManager.getService();
-            mActivityTaskManager.registerTaskStackListener(mTaskListener);
-        } catch (RemoteException e) {
-            // Do nothing
-        }
-        registerReceiver();
         super.onCreate();
+        mThread.start();
+        mWorker = new Handler(mThread.getLooper());
+        mRefreshUtils = new RefreshUtils(this);
+        mTasks = ActivityTaskManager.getService();
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        registerReceiver(mReceiver, filter);
+        try {
+            mTasks.registerTaskStackListener(mTaskListener);
+        } catch (RemoteException e) {
+            Log.w(TAG, "Could not register task listener", e);
+        }
     }
 
     @Override
     public void onDestroy() {
-        if (DEBUG) Log.d(TAG, "Destroying service");
-        unregisterReceiver();
+        unregisterReceiver(mReceiver);
         try {
-            ActivityTaskManager.getService().unregisterTaskStackListener(mTaskListener);
+            mTasks.unregisterTaskStackListener(mTaskListener);
         } catch (RemoteException e) {
-            // Do nothing
+            Log.w(TAG, "Could not unregister task listener", e);
         }
-        mRefreshUtils.setDefaultRefreshRate(this);
+        mWorker.removeCallbacksAndMessages(null);
+        mWorker.post(() -> mRefreshUtils.setRefreshRate(null));
+        mThread.quitSafely();
         super.onDestroy();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (DEBUG) Log.d(TAG, "Starting service");
+        mWorker.post(() -> {
+            mPreviousApp = null;
+            mUpdate.run();
+        });
         return START_STICKY;
     }
 
     @Override
     public IBinder onBind(Intent intent) {
         return null;
-    }
-
-    private void registerReceiver() {
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(Intent.ACTION_SCREEN_OFF);
-        filter.addAction(Intent.ACTION_SCREEN_ON);        
-        this.registerReceiver(mIntentReceiver, filter);
-    }
-
-    private void unregisterReceiver() {
-        this.unregisterReceiver(mIntentReceiver);
     }
 }

@@ -68,3 +68,28 @@ signing. Never flash them. Verify final partition sizes, SELinux enforcing mode,
 encryption, display, touch, calls and mobile data, Wi-Fi, Bluetooth, cameras,
 audio, charging, thermal protection and suspend on actual redwood hardware
 before considering a release.
+
+## Refresh rate and animation checks
+
+The XiaomiParts tile cycles from adaptive to the highest fixed rate, through
+lower fixed rates at the active resolution, then back to adaptive. A per-app
+profile sets a peak and lowers the minimum only when needed. Clearing the last
+profile stops the listener. Lock screen transitions allow up to 120 Hz while
+always-on display retains its 60 Hz cap. The adaptive touch timer is 500 ms.
+System power, display and thermal policies still apply.
+
+Run the policy regression tests from this directory with JDK 17 or newer.
+
+```sh
+classes=$(mktemp -d)
+javac -d "$classes" parts/src/org/lineageos/settings/refreshrate/RefreshPolicy.java tests/RefreshPolicyTest.java
+java -cp "$classes" org.lineageos.settings.refreshrate.RefreshPolicyTest
+```
+
+On hardware, compare the previous and new builds at matched brightness,
+temperature, animation scales and battery saver settings. Test both adaptive
+and fixed rates. Check unlock, quick settings, scrolling, app switching and
+screen off/on with a 60 Hz profile. Confirm that exiting the app restores
+the user's range. Check the actual display mode with `adb shell dumpsys display`.
+Use Perfetto FrameTimeline to compare missed frames and frame durations across
+repeated runs. Check idle power and thermals before shipping the longer touch timer.
