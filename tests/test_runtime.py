@@ -25,7 +25,6 @@ class RuntimeTest(unittest.TestCase):
         source = (ROOT / "rootdir/bin" / name).read_text()
         source = re.sub(r'(?<![\w/])/(sys|proc|dev)/', r'./\1/', source)
         stubs = """
-getprop() { [ "$1" = ro.build.version.sdk ] && echo 37; }
 setprop() { echo "$@" >> properties; }
 mkswap() { exit 41; }
 swapon() { exit 42; }
@@ -50,21 +49,50 @@ swapon() { exit 42; }
         self.node("proc/interrupts", "           CPU0 CPU1\n")
         self.run_script("init.lahaina.perf.sh")
 
-    def test_postboot(self):
-        self.node("proc/meminfo", "MemTotal:        7612345 kB\n")
+    def memory_nodes(self, meminfo):
+        self.node("proc/meminfo", meminfo + "\n")
         self.node("proc/sys/vm/swappiness")
-        self.node("sys/block/dm-0/queue/read_ahead_kb")
         self.node("sys/power/mem_sleep")
+        return self.node("proc/sys/vm/watermark_boost_factor", "default")
+
+    def policy(self, cluster, minimum, maximum, available="powersave schedutil"):
+        base = f"sys/devices/system/cpu/cpufreq/policy{cluster}"
+        self.node(base + "/scaling_governor", "powersave\n")
+        self.node(base + "/scaling_available_governors", available + "\n")
+        self.node(base + "/scaling_max_freq", f"{maximum}\n")
+        return self.node(base + "/scaling_min_freq", f"{minimum}\n")
+
+    def test_postboot(self):
+        watermark = self.memory_nodes("MemTotal:        7612345 kB")
+        mapped = self.node("sys/block/dm-0/queue/read_ahead_kb")
         zram = self.node("sys/block/zram0/disksize", "untouched")
-        for cluster in (0, 4, 7):
-            base = f"sys/devices/system/cpu/cpufreq/policy{cluster}"
-            self.node(base + "/scaling_governor", "powersave\n" if cluster else "schedutil\n")
+        silver = self.policy(0, 200000, 1800000)
+        gold = self.policy(4, 1651200, 2400000)
+        prime = self.policy(7, 300000, 700000)
         self.run_script("init.kernel.post_boot-yupik.sh")
+        self.assertEqual(silver.read_text().strip(), "300000")
+        self.assertEqual(gold.read_text().strip(), "1651200")  # active boost
+        self.assertEqual(prime.read_text().strip(), "300000")  # ceiling below floor
+        self.assertEqual(watermark.read_text().strip(), "0")
+        self.assertEqual(mapped.read_text().strip(), "128")
         self.assertEqual(zram.read_text(), "untouched")
         self.assertEqual((self.root / "sys/power/mem_sleep").read_text().strip(), "s2idle")
         self.assertEqual((self.root / "properties").read_text().strip(), "vendor.post_boot.parsed 1")
         for node in self.root.rglob("scaling_governor"):
             self.assertEqual(node.read_text().strip(), "schedutil")
+
+    def test_partial_policies_and_ram_sizes(self):
+        minimum = self.policy(4, 300000, 2000000, "powersave performance")
+        for meminfo, expected in [("MemTotal: 5700000 kB", "0"),
+                                  ("MemTotal: 12000000 kB", "default"),
+                                  ("MemTotal: invalid kB", "default")]:
+            with self.subTest(meminfo=meminfo):
+                watermark = self.memory_nodes(meminfo)
+                self.run_script("init.kernel.post_boot-yupik.sh")
+                self.assertEqual(watermark.read_text().strip(), expected)
+                self.assertEqual(minimum.read_text().strip(), "300000")
+                self.assertEqual(minimum.with_name("scaling_governor").read_text().strip(),
+                                 "powersave")
 
     def test_runtime_owners(self):
         init = "\n".join(p.read_text() for p in (ROOT / "rootdir/etc").glob("*.rc"))

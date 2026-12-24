@@ -115,3 +115,35 @@ Compare with commit `406465c` using the same firmware and workloads.
   visual artifacts. Compare SurfaceFlinger's ClientCompositionCacheHit and
   ClientCompositionCacheMiss traces with GPU frame time and memory usage.
   The device now allows Calcite's default composition cache.
+
+## V3 power, scheduler and memory checks
+
+This branch targets the pinned Android 17 kernel and its sched-wlt module.
+The boot script leaves swap to Android's mmd, preserves higher CPU frequency
+requests and skips floors above the current maximum. The Qualcomm perf
+profiles in the pinned patches project still handle launch and scroll boosts.
+
+From the device tree, run these host checks with a C++17 compiler, Python 3
+and mksh. The kernel prebuilt must be in its manifest location.
+
+```sh
+python3 tools/check.py
+python3 tests/test_runtime.py -v
+tmp=$(mktemp -d)
+c++ -std=c++17 -Wall -Wextra -Werror tests/TouchCommandTest.cpp -o "$tmp/touch-test" && "$tmp/touch-test"
+```
+
+On a booted, authorized test phone, capture the following after boot settles
+and again after a repeatable workload such as switching between camera,
+browser and launcher. Compare against the same workload on commit dd4a12d.
+
+```sh
+adb shell sh < tools/runtime-report.sh
+```
+
+Check the three CPU policies, memory pressure, swap and zRAM compression.
+A snapshot alone cannot establish sustained performance. Compare frame times,
+thermal throttling, app reloads and power use across repeated runs. Toggle
+double tap to wake both ways, then check screen-off wake and reboot persistence.
+The host test checks the command layout only. A full build and phone test are
+needed to verify the HAL, SELinux access and touch controller response.

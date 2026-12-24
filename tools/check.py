@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import zlib
 
 HERE = Path(__file__).resolve().parents[1]
 TOP = HERE.parents[2]
@@ -43,6 +44,24 @@ def overlay(data):
     return raw
 
 
+def runtime_config(image, load):
+    # The Android 17 post-boot script expects sched-wlt and mmd-managed zram.
+    start = image.find(b"IKCFG_ST")
+    require(start >= 0, "missing embedded kernel configuration")
+    config = set(zlib.decompress(image[start + 8:], wbits=31).decode().splitlines())
+    required = {
+        "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y", "CONFIG_UCLAMP_TASK_GROUP=y",
+        "CONFIG_PSI=y", "CONFIG_MEMCG=y", "CONFIG_LRU_GEN=y", "CONFIG_LRU_GEN_WALKS_MMU=y",
+        "CONFIG_ZRAM=m", "CONFIG_ZRAM_BACKEND_LZ4=y", "CONFIG_ZRAM_BACKEND_ZSTD=y",
+        "CONFIG_ZRAM_MULTI_COMP=y", "CONFIG_ZRAM_TRACK_ENTRY_ACTIME=y",
+    }
+    require(required <= config, f"missing runtime options: {sorted(required - config)}")
+    modules = {"zram.ko", "zsmalloc.ko", "sched-wlt.ko", "xiaomi_touch.ko"}
+    require(modules <= set(load), f"missing runtime modules: {sorted(modules - set(load))}")
+    require("sched-walt.ko" not in load, "review sched-wlt policy before loading WALT")
+    print("Kernel scheduler, touch, MGLRU and zram configuration checks passed")
+
+
 def kernel(b):
     for row in (HERE / "tests/kernel.sha256").read_text().splitlines():
         digest, name = row.split("  ", 1)
@@ -64,6 +83,7 @@ def kernel(b):
     require(len(modules) == int(info["modules"]), "module count")
     require(len(load) == len(set(load)) and set(load) <= {p.name for p in modules}
             and "rust_binder.ko" in load, "invalid modules.load")
+    runtime_config(image, load)
     names, dependencies = set(), set()
     for path in modules:
         data = path.read_bytes()
