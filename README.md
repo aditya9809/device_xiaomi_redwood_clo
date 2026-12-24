@@ -93,3 +93,25 @@ screen off/on with a 60 Hz profile. Confirm that exiting the app restores
 the user's range. Check the actual display mode with `adb shell dumpsys display`.
 Use Perfetto FrameTimeline to compare missed frames and frame durations across
 repeated runs. Check idle power and thermals before shipping the longer touch timer.
+
+## Boot and graphics validation
+
+Run `python3 tests/test_runtime.py -v` from the device tree with Python 3 and
+mksh installed. It exercises the boot scripts with disposable files for the
+schedutil, suspend, IRQ and Android 17 zRAM paths. It cannot emulate SELinux,
+the kernel scheduler or display hardware.
+
+Compare with commit `406465c` using the same firmware and workloads.
+
+- After boot, check that `vendor.powerhal.init` and `vendor.post_boot.parsed`
+  are both 1. Check for denied writes in the boot log. Verify the GPU and
+  display interrupts use CPU 1 and CPU 2 respectively in /proc/irq.
+- Check /proc/swaps and /sys/block/zram0/comp_algorithm for active zRAM
+  with lz4 selected. Look for mmd errors and test switching between large apps.
+- Check screen-off drain and resume with s2idle. Compare background download
+  and sync completion times during scrolling. Lower background uclamp limits
+  can slow those tasks.
+- Check blur, translucent windows, video playback and screen recording for
+  visual artifacts. Compare SurfaceFlinger's ClientCompositionCacheHit and
+  ClientCompositionCacheMiss traces with GPU frame time and memory usage.
+  The device now allows Calcite's default composition cache.

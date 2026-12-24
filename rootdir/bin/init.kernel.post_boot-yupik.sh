@@ -87,27 +87,6 @@ function configure_read_ahead_kb_values() {
 }
 
 function configure_memory_parameters() {
-	# Set Memory parameters.
-	#
-	# Set per_process_reclaim tuning parameters
-	# All targets will use vmpressure range 50-70,
-	# All targets will use 512 pages swap size.
-	#
-	# Set Low memory killer minfree parameters
-	# 32 bit Non-Go, all memory configurations will use 15K series
-	# 32 bit Go, all memory configurations will use uLMK + Memcg
-	# 64 bit will use Google default LMK series.
-	#
-	# Set ALMK parameters (usually above the highest minfree values)
-	# vmpressure_file_min threshold is always set slightly higher
-	# than LMK minfree's last bin value for all targets. It is calculated as
-	# vmpressure_file_min = (last bin - second last bin ) + last bin
-	#
-	# Set allocstall_threshold to 0 for all targets.
-	#
-
-	ProductName=`getprop ro.product.name`
-
 	# mmd sets zram up on boot_completed (mmd.zram.* in system.prop): lz4
 	# for the swap path and zstd recompression of idle pages. Only set it
 	# up here before Android 16, which has no mmd. Don't go by
@@ -140,18 +119,10 @@ function configure_memory_parameters() {
 	if [ $MemTotal -le 8388608 ]; then
 		echo 0 > /proc/sys/vm/watermark_boost_factor
 	fi
-
-	#Spawn kswapd threads which can help in fast reclaiming of pages
 }
 
-rev=`cat /sys/devices/soc0/revision`
-ddr_type=`od -An -tx /proc/device-tree/memory/ddr_device_type`
-ddr_type4="07"
-ddr_type5="08"
-
-# The 6.12 kernel schedules with WALT. Booted with sched_walt.disable=1 it
-# falls back to PELT, EAS and schedutil, and WALT's sysctls, core control
-# and governor don't exist, so only tune them when WALT runs
+# The pinned 6.18 build loads sched-wlt with schedutil. Only apply the
+# legacy WALT controls when that governor is actually present.
 if [ -d /proc/sys/walt ]; then
 # Core control parameters for gold
 # Prefer CPU4 for isolation based on the thermal characteristics.
@@ -201,15 +172,7 @@ echo 3 > /proc/sys/walt/sched_ravg_window_nr_ticks
 
 
 echo 0 > /proc/sys/walt/sched_coloc_busy_hysteresis_enable_cpus
-fi
 
-# cpuset parameters
-echo 0-1 > /dev/cpuset/background/cpus
-echo 0-3 > /dev/cpuset/restricted/cpus
-echo 0-2 > /dev/cpuset/system-background/cpus
-echo 0-6 > /dev/cpuset/foreground/cpus
-
-if [ -d /proc/sys/walt ]; then
 # configure governor settings for silver cluster
 echo "walt" > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
 echo 0 > /sys/devices/system/cpu/cpufreq/policy0/walt/down_rate_limit_us
@@ -248,12 +211,11 @@ echo 20000000 > /proc/sys/walt/sched_task_unfilter_period
 # Enable conservative pl
 echo 1 > /proc/sys/walt/sched_conservative_pl
 else
-# PELT and schedutil, with sched_walt.disable=1: the kernel already boots
-# with schedutil, a 16 ms PELT half-life (sched_pelt_multiplier=2) and the
-# sched-wlt module clocking the CPUs from window load, so only make sure of
-# the governor
+# Keep schedutil for sched-wlt. Avoid restarting an already active governor.
 for policy in /sys/devices/system/cpu/cpufreq/policy*; do
-	echo "schedutil" > $policy/scaling_governor
+	[ -f "$policy/scaling_governor" ] || continue
+	read -r governor < "$policy/scaling_governor" || continue
+	[ "$governor" = schedutil ] || echo schedutil > "$policy/scaling_governor"
 done
 fi
 
@@ -275,13 +237,5 @@ echo s2idle > /sys/power/mem_sleep
 
 configure_memory_parameters
 
-# Keep the display interrupt on CPU2 and the GPU's on CPU1, out of
-# msm_irqbalance's way (it ignores them by their GIC numbers). Look them
-# up by name, the Linux IRQ numbers moved on 6.12
-for irq in msm_drm:2 kgsl_3d0_irq:1; do
-	line=$(grep -m1 " ${irq%:*}\$" /proc/interrupts)
-	n=$(echo ${line%%:*})
-	[ -n "$n" ] && echo ${irq#*:} > /proc/irq/$n/smp_affinity_list
-done
-
+# init.lahaina.perf.rc applies runtime cpusets and IRQ affinity on this signal.
 setprop vendor.post_boot.parsed 1
