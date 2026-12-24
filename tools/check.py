@@ -113,6 +113,23 @@ def kernel(b):
             pending.append(dep)
     require({"mi_thermal", "qti_battery_charger"} <= roots, "unreachable thermal or charger driver")
     print("Thermal and charging module dependencies passed")
+    groups = {
+        "Wi-Fi": "wlan cfg80211 icnss2 wlan_firmware_service qcom_q6v5_pas",
+        "Bluetooth": "btpower bluetooth btqca",
+        "Cellular data": "qrtr rmnet_core rmnet_ctl ipam",
+        "Audio": "q6_dlkm wcd938x_dlkm snd_soc_aw88261",
+        "Camera and video": "camera msm_vidc",
+        "Display and GPU": "msm_drm msm_kgsl panel_event_notifier",
+        "Sensors and DSP": "frpc_adsprpc qti_qmi_sensor",
+        "Touch and fingerprint": "goodix_berlin_spi focaltech_touch goodix_fp",
+        "USB": "usbrole ucsi_qti_glink",
+        "Haptics, IR and NFC": "aw8697_haptic ir_spi nxp_nci",
+    }
+    for group, drivers in groups.items():
+        missing = set(drivers.split()) - roots
+        require(not missing, f"{group}: unreachable modules {missing}")
+    require({"cfg80211", "icnss2"} <= graph["wlan"], "unexpected WLAN dependencies")
+    print(f"{len(groups)} hardware groups reachable from modules.load")
     print(f"{info['release']}: {len(modules)} modules, {len(load)} load entries, dependencies present")
 
 

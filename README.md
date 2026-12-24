@@ -189,3 +189,36 @@ ambient temperature, starting battery level, charger and cable.
 3. Compare repeated 20–80% charging times, peak battery temperature, overnight
    drain and sustained frame times. Disconnect USB during idle drain measurements.
    Host tests cannot validate charging behavior or actual thermal limits.
+
+## V5 hardware verification
+
+From the device tree in a synced ROM checkout with device-tree-compiler
+installed, run `python3 -B tools/check_hardware.py`. This checks the kernel,
+merged DTB, driver dependencies, Wi-Fi configuration, XML syntax and vendor
+file paths. To check the pinned vendor revision without downloading binaries,
+use the recursive Git tree from GitHub instead of a local vendor checkout.
+
+```sh
+gh api 'repos/suvojeet-sengupta/vendor_xiaomi_redwood/git/trees/2f28b9e70d7423e9e9d0625397b44e2bfb779679?recursive=1' > /tmp/redwood-vendor.json
+python3 -B tools/check_hardware.py --vendor-index /tmp/redwood-vendor.json
+```
+
+Existing local manifests need the updated vendor revision from
+`manifests/redwood.xml` to reproduce this audit. The index checks paths only.
+Radio firmware comes from device partitions. The common Qualcomm projects,
+MIUI Camera, GPU binaries and HAL compatibility still need a full build.
+
+After booting on redwood, run `adb shell sh < tools/hardware-report.sh`
+from this directory. The report reads service, feature and module visibility.
+A disabled radio, an optional SKU feature or SELinux restrictions can affect
+the results. Presence alone cannot establish hardware operation.
+
+| Area | Phone checks |
+| --- | --- |
+| Wi-Fi | Connect to 2.4 and 5 GHz networks, test WPA2 and WPA3, Wi-Fi 6 negotiation, roaming, sleep and reconnection, hotspot and Wi-Fi Direct |
+| Bluetooth | Pair, reconnect, test headset calls and audio playback during sustained Wi-Fi transfer |
+| Radio and location | Test both SIM slots, data, calls, SMS, carrier-supported IMS and outdoor GNSS fix |
+| Camera and audio | Test front and rear cameras, video, flash, microphones, speaker, wired audio and media playback after voice enrollment |
+| Display and input | Check brightness, 60/120 Hz, touch edges, double tap, fingerprint enrollment and unlock |
+| Sensors and peripherals | Verify rotation, compass, proximity during calls, light sensor, haptics, IR, USB data and OTG. Test NFC only on equipped SKUs |
+| Power and stability | Check power-off charging, repeated wake, thermal status, reboot, encrypted storage and SELinux enforcing mode |
