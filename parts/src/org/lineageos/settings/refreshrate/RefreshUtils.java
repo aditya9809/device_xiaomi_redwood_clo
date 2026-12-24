@@ -80,7 +80,7 @@ public final class RefreshUtils {
 
     static RefreshPolicy.Range read(Context context) {
         return new RefreshPolicy.Range(
-                Settings.System.getFloat(context.getContentResolver(), KEY_MIN_REFRESH_RATE, 120f),
+                Settings.System.getFloat(context.getContentResolver(), KEY_MIN_REFRESH_RATE, 60f),
                 Settings.System.getFloat(context.getContentResolver(), KEY_PEAK_REFRESH_RATE, 120f));
     }
 

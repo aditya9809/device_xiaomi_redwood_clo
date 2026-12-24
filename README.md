@@ -147,3 +147,45 @@ thermal throttling, app reloads and power use across repeated runs. Toggle
 double tap to wake both ways, then check screen-off wake and reboot persistence.
 The host test checks the command layout only. A full build and phone test are
 needed to verify the HAL, SELinux access and touch controller response.
+
+## V4 battery, cooling and charging
+
+Fresh installations use an adaptive 60–120 Hz range on the GL, IN and CN
+variants. Upgrades keep the user's saved display settings. Select adaptive
+refresh manually on a device previously set to fixed 120 Hz.
+
+Normal Xiaomi thermal scene 0 is the baseline for boot, offline charging,
+screen off, external power, Battery Saver, reported thermal stress and unknown
+battery health. Per-app profiles resume only with the screen active, healthy
+battery, no external power, Battery Saver off and a clear Android thermal
+status. Performance is an explicit per-app choice that can draw more power
+and generate more heat. Leave it on Balanced for battery comparisons.
+
+The firmware smart charging request defaults to enabled. System init restores
+the preference at boot using smart_batt. The health service retains charge
+pause and resume via input_suspend. The HAL no longer advertises unverified
+battery bypass. No forced charge current or thermal override is applied.
+Normal cooling may reduce charging power while the device is warm.
+
+Run these checks from the tree with mksh and a JDK installed.
+
+```sh
+python3 -B -m unittest discover -s tests -v
+python3 tools/check.py
+classes=$(mktemp -d)
+javac -d "$classes" parts/src/org/lineageos/settings/thermal/ThermalPolicy.java tests/ThermalPolicyTest.java
+java -cp "$classes" org.lineageos.settings.thermal.ThermalPolicyTest
+```
+
+Before release, compare against 8262772 with matched firmware, brightness,
+ambient temperature, starting battery level, charger and cable.
+
+1. Check startup, USB detection, charging while powered off and the configured
+   charge limit. Confirm pause and resume, including after unplug and reboot.
+2. Use `adb shell sh < tools/runtime-report.sh` and `adb shell dumpsys thermalservice`
+   to check firmware smart charging, normal scene selection and thermal status.
+   Check init and SELinux logs for failed writes. Test a per-app profile across
+   plug, unplug, lock, wake and Battery Saver transitions.
+3. Compare repeated 20–80% charging times, peak battery temperature, overnight
+   drain and sustained frame times. Disconnect USB during idle drain measurements.
+   Host tests cannot validate charging behavior or actual thermal limits.

@@ -17,51 +17,128 @@
 package org.lineageos.settings.thermal;
 
 import android.app.ActivityTaskManager;
-import android.app.TaskStackListener;
 import android.app.Service;
+import android.app.TaskStackListener;
 import android.content.BroadcastReceiver;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.res.Configuration;
+import android.os.BatteryManager;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.RemoteException;
 import android.util.Log;
 
 public class ThermalService extends Service {
-
     private static final String TAG = "ThermalService";
-    private static final boolean DEBUG = false;
+    private final HandlerThread mThread = new HandlerThread(TAG);
+    private Handler mWorker;
+    private PowerManager mPower;
+    private ThermalUtils mUtils;
+    private boolean mOnBattery;
+    private boolean mThermalClear;
+    private volatile boolean mStopped;
+    private int mRetries;
+    private final Runnable mRetry = this::scheduleUpdate;
 
-    private String mPreviousApp;
-    private ThermalUtils mThermalUtils;
+    private final Runnable mUpdate = () -> {
+        if (mStopped) return;
+        String pkg = null;
+        if (ThermalPolicy.allowProfiles(mPower.isInteractive(), mOnBattery,
+                mPower.isPowerSaveMode(), mThermalClear)) {
+            try {
+                ActivityTaskManager.RootTaskInfo task =
+                        ActivityTaskManager.getService().getFocusedRootTaskInfo();
+                if (task != null && task.topActivity != null) {
+                    pkg = task.topActivity.getPackageName();
+                }
+            } catch (RemoteException e) {
+                Log.w(TAG, "Cannot identify foreground app, restoring normal cooling", e);
+            }
+        }
+        // The node can appear late. Recheck current conditions on each retry.
+        mWorker.removeCallbacks(mRetry);
+        if (mUtils.setThermalProfile(pkg)) {
+            mRetries = 0;
+        } else if (mRetries < 3) {
+            mWorker.postDelayed(mRetry, 500L << mRetries++);
+        }
+    };
 
-    private BroadcastReceiver mIntentReceiver = new BroadcastReceiver() {
+    private void scheduleUpdate() {
+        if (mStopped) return;
+        mWorker.removeCallbacks(mUpdate);
+        mWorker.post(mUpdate);
+    }
+
+    private final TaskStackListener mTasks = new TaskStackListener() {
+        @Override
+        public void onTaskStackChanged() {
+            scheduleUpdate();
+        }
+    };
+
+    private final PowerManager.OnThermalStatusChangedListener mThermals = status -> {
+        mThermalClear = status == PowerManager.THERMAL_STATUS_NONE;
+        scheduleUpdate();
+    };
+
+    private final BroadcastReceiver mReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            mPreviousApp = "";
-            mThermalUtils.setDefaultThermalProfile();
-            mThermalUtils.resetTouchModes();
+            if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+                boolean onBattery = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) == 0
+                        && intent.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)
+                                == BatteryManager.BATTERY_HEALTH_GOOD;
+                if (mOnBattery == onBattery) return;
+                mOnBattery = onBattery;
+            }
+            scheduleUpdate();
         }
     };
 
     @Override
     public void onCreate() {
-        if (DEBUG) Log.d(TAG, "Creating service");
-        try {
-             ActivityTaskManager.getService().registerTaskStackListener(mTaskListener);
-        } catch (RemoteException e) {
-            // Do nothing
-        }
-        mThermalUtils = new ThermalUtils(this);
-        registerReceiver();
         super.onCreate();
+        mThread.start();
+        mWorker = new Handler(mThread.getLooper());
+        mUtils = new ThermalUtils(this);
+        mPower = getSystemService(PowerManager.class);
+        // All policy changes and sysfs writes are serialized on the same worker.
+        mPower.addThermalStatusListener(mWorker::post, mThermals);
+        IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        registerReceiver(mReceiver, filter, null, mWorker, Context.RECEIVER_NOT_EXPORTED);
+        try {
+            ActivityTaskManager.getService().registerTaskStackListener(mTasks);
+        } catch (RemoteException e) {
+            Log.w(TAG, "Cannot register task listener", e);
+        }
+        scheduleUpdate();
+    }
+
+    @Override
+    public void onDestroy() {
+        mStopped = true;
+        unregisterReceiver(mReceiver);
+        mPower.removeThermalStatusListener(mThermals);
+        try {
+            ActivityTaskManager.getService().unregisterTaskStackListener(mTasks);
+        } catch (RemoteException e) {
+            Log.w(TAG, "Cannot unregister task listener", e);
+        }
+        mWorker.removeCallbacksAndMessages(null);
+        mWorker.post(() -> mUtils.setThermalProfile(null));
+        mThread.quitSafely();
+        super.onDestroy();
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (DEBUG) Log.d(TAG, "Starting service");
         return START_STICKY;
     }
 
@@ -69,29 +146,4 @@ public class ThermalService extends Service {
     public IBinder onBind(Intent intent) {
         return null;
     }
-
-    private void registerReceiver() {
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(Intent.ACTION_SCREEN_OFF);
-        filter.addAction(Intent.ACTION_SCREEN_ON);
-        this.registerReceiver(mIntentReceiver, filter);
-    }
-
-    private final TaskStackListener mTaskListener = new TaskStackListener() {
-        @Override
-        public void onTaskStackChanged() {
-            try {
-                final ActivityTaskManager.RootTaskInfo focusedTask =
-                        ActivityTaskManager.getService().getFocusedRootTaskInfo();
-                if (focusedTask != null && focusedTask.topActivity != null) {
-                    ComponentName taskComponentName = focusedTask.topActivity;
-                    String foregroundApp = taskComponentName.getPackageName();
-                    if (!foregroundApp.equals(mPreviousApp)) {
-                        mThermalUtils.setThermalProfile(foregroundApp);
-                        mPreviousApp = foregroundApp;
-                    }
-                }
-            } catch (Exception e) {}
-        }
-    };
 }

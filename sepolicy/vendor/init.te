@@ -1,0 +1,2 @@
+# Restore the firmware smart charging preference from system_ext init.
+allow init vendor_sysfs_battery_supply:file { open write };

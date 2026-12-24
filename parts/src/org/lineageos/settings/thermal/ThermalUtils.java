@@ -19,12 +19,8 @@ package org.lineageos.settings.thermal;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.os.UserHandle;
-import android.view.Display;
-import android.view.Surface;
-import android.view.WindowManager;
 
 import androidx.preference.PreferenceManager;
 
@@ -40,32 +36,18 @@ public final class ThermalUtils {
     protected static final int STATE_DIALER = 3;
     protected static final int STATE_GAMING = 4;
 
-    // Apps without a profile get scene 10 (thermal-nolimits, FKM's "Dynamic
-    // (evaluation)"), as at boot: scene 0 caps charging at 1.2 A with the
-    // screen on once the phone is warm
-    private static final String THERMAL_STATE_DEFAULT = "10";
-    private static final String THERMAL_STATE_BENCHMARK = "10";
-    private static final String THERMAL_STATE_CAMERA = "12";
-    private static final String THERMAL_STATE_DIALER = "8";
-    private static final String THERMAL_STATE_GAMING = "9";
-
-    private static final String THERMAL_BENCHMARK = "thermal.benchmark=";
-    private static final String THERMAL_CAMERA = "thermal.camera=";
-    private static final String THERMAL_DIALER = "thermal.dialer=";
-    private static final String THERMAL_GAMING = "thermal.gaming=";
-
     private static final String THERMAL_SCONFIG = "/sys/class/thermal/thermal_message/sconfig";
 
     private boolean mTouchModeChanged;
 
-    private Display mDisplay;
-    private SharedPreferences mSharedPrefs;
+    private final SharedPreferences mSharedPrefs;
+    private String mAppliedScene;
+    private String mTouchPackage;
+    private String mSaved;
+    private ThermalPolicy mPolicy;
 
     protected ThermalUtils(Context context) {
         mSharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
-
-        WindowManager mWindowManager = context.getSystemService(WindowManager.class);
-        mDisplay = mWindowManager.getDefaultDisplay();
     }
 
     public static void startService(Context context) {
@@ -73,95 +55,41 @@ public final class ThermalUtils {
                 UserHandle.CURRENT);
     }
 
-    private void writeValue(String profiles) {
-        mSharedPrefs.edit().putString(THERMAL_CONTROL, profiles).apply();
-    }
-
-    private String getValue() {
-        String value = mSharedPrefs.getString(THERMAL_CONTROL, null);
-
-        if (value == null || value.isEmpty()) {
-            value = THERMAL_BENCHMARK + ":" +
-                    THERMAL_CAMERA + "com.android.camera," + ":" +
-                    THERMAL_DIALER + "com.android.dialer,com.google.android.dialer," + ":" +
-                    THERMAL_GAMING;
-            writeValue(value);
+    private ThermalPolicy policy() {
+        String saved = mSharedPrefs.getString(THERMAL_CONTROL, "");
+        if (!saved.equals(mSaved)) {
+            mPolicy = new ThermalPolicy(saved);
+            mSaved = saved;
         }
-        return value;
+        return mPolicy;
     }
 
     protected void writePackage(String packageName, int mode) {
-        String value = getValue();
-        value = value.replace(packageName + ",", "");
-        String[] modes = value.split(":");
-        String finalString;
-
-        switch (mode) {
-            case STATE_BENCHMARK:
-                modes[0] = modes[0] + packageName + ",";
-                break;
-            case STATE_CAMERA:
-                modes[1] = modes[1] + packageName + ",";
-                break;
-            case STATE_DIALER:
-                modes[2] = modes[2] + packageName + ",";
-                break;
-            case STATE_GAMING:
-                modes[3] = modes[3] + packageName + ",";
-                break;
-        }
-
-        finalString = modes[0] + ":" + modes[1] + ":" + modes[2] + ":" + modes[3];
-
-        writeValue(finalString);
+        String saved = policy().update(packageName, mode);
+        mSharedPrefs.edit().putString(THERMAL_CONTROL, saved).apply();
     }
 
     protected int getStateForPackage(String packageName) {
-        String value = getValue();
-        String[] modes = value.split(":");
-        int state = STATE_DEFAULT;
-        if (modes[0].contains(packageName + ",")) {
-            state = STATE_BENCHMARK;
-        } else if (modes[1].contains(packageName + ",")) {
-            state = STATE_CAMERA;
-        } else if (modes[2].contains(packageName + ",")) {
-            state = STATE_DIALER;
-        } else if (modes[3].contains(packageName + ",")) {
-            state = STATE_GAMING;
+        return policy().state(packageName);
+    }
+
+    // A null package always restores the vendor normal scene.
+    boolean setThermalProfile(String packageName) {
+        int mode = packageName == null ? STATE_DEFAULT : getStateForPackage(packageName);
+        String scene = ThermalPolicy.scene(mode);
+        if (!scene.equals(mAppliedScene)) {
+            mAppliedScene = FileUtils.writeLine(THERMAL_SCONFIG, scene) ? scene : null;
         }
-
-        return state;
-    }
-
-    protected void setDefaultThermalProfile() {
-        FileUtils.writeLine(THERMAL_SCONFIG, THERMAL_STATE_DEFAULT);
-    }
-
-    protected void setThermalProfile(String packageName) {
-        String value = getValue();
-        String modes[];
-        String state = THERMAL_STATE_DEFAULT;
-
-        if (value != null) {
-            modes = value.split(":");
-
-            if (modes[0].contains(packageName + ",")) {
-                state = THERMAL_STATE_BENCHMARK;
-            } else if (modes[1].contains(packageName + ",")) {
-                state = THERMAL_STATE_CAMERA;
-            } else if (modes[2].contains(packageName + ",")) {
-                state = THERMAL_STATE_DIALER;
-            } else if (modes[3].contains(packageName + ",")) {
-                state = THERMAL_STATE_GAMING;
+        if (mAppliedScene != null && (mode == STATE_BENCHMARK || mode == STATE_GAMING)) {
+            if (!packageName.equals(mTouchPackage)) {
+                updateTouchModes(packageName);
+                mTouchPackage = packageName;
             }
-        }
-        FileUtils.writeLine(THERMAL_SCONFIG, state);
-
-        if (state == THERMAL_STATE_BENCHMARK || state == THERMAL_STATE_GAMING) {
-            updateTouchModes(packageName);
-        } else if (mTouchModeChanged) {
+        } else {
+            mTouchPackage = null;
             resetTouchModes();
         }
+        return mAppliedScene != null;
     }
 
     private void updateTouchModes(String packageName) {
@@ -173,6 +101,7 @@ public final class ThermalUtils {
         }
 
         String[] value = values.split(",");
+        if (value.length <= Constants.TOUCH_RESISTANT) return;
         String gameMode = value[Constants.TOUCH_GAME_MODE];
         String touchResponse = value[Constants.TOUCH_RESPONSE];
         String touchSensitivity = value[Constants.TOUCH_SENSITIVITY];

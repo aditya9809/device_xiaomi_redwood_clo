@@ -3,3 +3,6 @@ persist.vendor.btstack.enable.lpa=true
 
 # DPM
 persist.vendor.dpm.feature=11
+
+# Enable firmware smart charging on first boot.
+persist.sys.smart_charging=1

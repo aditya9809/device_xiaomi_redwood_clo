@@ -69,28 +69,14 @@ public final class FileUtils {
      * @return true on success, false on failure
      */
     public static boolean writeLine(String fileName, String value) {
-        BufferedWriter writer = null;
-
-        try {
-            writer = new BufferedWriter(new FileWriter(fileName));
+        // Closing flushes the buffer and can report a rejected sysfs write.
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(fileName))) {
             writer.write(value);
-        } catch (FileNotFoundException e) {
-            Log.w(TAG, "No such file " + fileName + " for writing", e);
-            return false;
+            return true;
         } catch (IOException e) {
             Log.e(TAG, "Could not write to file " + fileName, e);
             return false;
-        } finally {
-            try {
-                if (writer != null) {
-                    writer.close();
-                }
-            } catch (IOException e) {
-                // Ignored, not much we can do anyway
-            }
         }
-
-        return true;
     }
 
     /**

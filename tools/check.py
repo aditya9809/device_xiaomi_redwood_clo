@@ -85,6 +85,8 @@ def kernel(b):
             and "rust_binder.ko" in load, "invalid modules.load")
     runtime_config(image, load)
     names, dependencies = set(), set()
+    graph = {}
+    roots = set()
     for path in modules:
         data = path.read_bytes()
         require(data[:5] == b"\x7fELF\x02" and data[18:20] == b"\xb7\0", path.name)
@@ -92,10 +94,25 @@ def kernel(b):
             values = re.findall(b"\x00" + key + b"=([^\x00]*)", data)
             return values[-1].decode()
         require(field(b"vermagic").split()[0] == info["release"], f"vermagic {path}")
-        names.add(field(b"name").replace("-", "_"))
-        dependencies.update(field(b"depends").replace("-", "_").split(","))
+        name = field(b"name").replace("-", "_")
+        names.add(name)
+        graph[name] = set(field(b"depends").replace("-", "_").split(",")) - {""}
+        dependencies.update(graph[name])
+        if path.name in load:
+            roots.add(name)
+        if name == "qti_battery_charger":
+            for attr in (b"smart_batt", b"input_suspend"):
+                require(b"class_attr_" + attr + b"\0" in data, f"missing charger attribute {attr}")
     missing = dependencies - names - {""}
     require(not missing, f"missing module dependencies {missing}")
+    # The pinned build pulls the charger in as a dependency of other drivers.
+    pending = list(roots)
+    while pending:
+        for dep in graph[pending.pop()] - roots:
+            roots.add(dep)
+            pending.append(dep)
+    require({"mi_thermal", "qti_battery_charger"} <= roots, "unreachable thermal or charger driver")
+    print("Thermal and charging module dependencies passed")
     print(f"{info['release']}: {len(modules)} modules, {len(load)} load entries, dependencies present")
 
 

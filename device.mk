@@ -247,7 +247,8 @@ PRODUCT_PACKAGES += \
 $(call soong_config_set,lineage_health,charging_control_charging_disabled,1)
 $(call soong_config_set,lineage_health,charging_control_charging_enabled,0)
 $(call soong_config_set,lineage_health,charging_control_charging_path,/sys/class/qcom-battery/input_suspend)
-$(call soong_config_set_bool,lineage_health,charging_control_supports_bypass,true)
+# input_suspend pauses the charger input. Do not advertise battery bypass.
+$(call soong_config_set_bool,lineage_health,charging_control_supports_bypass,false)
 
 # HotwordEnrollment is intentionally not installed: the DSP always-on "Hey
 # Google" keyphrase path can leave the LSM session stuck after the audio HAL
@@ -265,6 +266,7 @@ PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/init.qti.kernel.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.qti.kernel.rc \
     $(LOCAL_PATH)/rootdir/etc/init.redwood.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.redwood.rc \
     $(LOCAL_PATH)/rootdir/etc/init.target.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.target.rc \
+    $(LOCAL_PATH)/rootdir/etc/init.redwood.charging.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.redwood.charging.rc \
     $(LOCAL_PATH)/rootdir/etc/init.redwood.mglru.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.redwood.mglru.rc
 
 PRODUCT_COPY_FILES += \

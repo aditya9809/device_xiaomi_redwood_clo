@@ -7,6 +7,6 @@
     <!-- Default for Settings.Global.DEVICE_NAME $1=MODEL-->
     <string name="def_device_name_simple" translatable="false">Redmi Note 12 Pro Speed</string>
 
-    <!-- Default for Settings.System.MIN_REFRESH_RATE: force 120 Hz, adaptive off -->
-    <integer name="def_min_refresh_rate">120</integer>
+    <!-- Default for Settings.System.MIN_REFRESH_RATE: allow adaptive 60–120 Hz -->
+    <integer name="def_min_refresh_rate">60</integer>
 </resources>
