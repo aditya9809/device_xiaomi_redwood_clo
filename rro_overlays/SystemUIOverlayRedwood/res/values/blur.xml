@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<resources>
+    <!-- Calcite KawaseDualFilterV2 adds down/up passes above 17 and 34 px.
+         Keep shade content below the first threshold. At 440 dpi, 12 dp
+         is 33 px, below the second threshold for larger surfaces. -->
+    <dimen name="max_window_blur_radius">16px</dimen>
+    <dimen name="max_shade_window_blur_radius">12dp</dimen>
+    <dimen name="notification_background_blur_radius">12dp</dimen>
+    <dimen name="global_actions_blur_radius">12dp</dimen>
+    <dimen name="volume_dialog_background_surface_blur_radius">12dp</dimen>
+</resources>
