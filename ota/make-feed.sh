@@ -4,21 +4,19 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Write the ParanoidHub feed for a signed redwood build:
-#   device/xiaomi/redwood/ota/make-feed.sh <rom.zip> [url]
+#   device/xiaomi/redwood/ota/make-feed.sh <rom.zip> <https-url>
 #
 # Run it from the root of the AOSPA tree right after the build, so the
-# build props in out/ belong to the zip. Without a url the zip is expected
-# as an asset of the redwood-6.12-<date> release of the device tree on GitHub.
+# build props in out/ belong to the zip. Supply the final download URL.
 # The changelog comes from changelog.txt next to this script, if there is
-# one. The feed is written to <device>.json next to this script; commit and
-# push it to publish the build (see README.md).
+# one. The feed is written to <device>.json next to this script.
 
 set -euo pipefail
 
 die() { echo "make-feed: $*" >&2; exit 1; }
 
 zip=${1:-}
-[ -f "$zip" ] || die "usage: $0 <rom.zip> [url]"
+[ -f "$zip" ] || die "usage: $0 <rom.zip> <https-url>"
 here=$(cd "$(dirname "$0")" && pwd)
 prop=out/target/product/redwood/system/build.prop
 [ -f "$prop" ] || die "no $prop, run this from the tree you built in"
@@ -37,11 +35,8 @@ minor=$(getprop ro.aospa.version.minor)
 date=$(date -u -d "@$timestamp" +%Y%m%d)
 size=$(stat -c %s "$zip")
 name=$(basename "$zip")
-url=${2:-https://github.com/suvojeet-sengupta/device_xiaomi_redwood_clo/releases/download/$device-6.12-$date/$name}
-
-if [ -z "${2:-}" ] && [ "$size" -ge $((2 * 1024 * 1024 * 1024)) ]; then
-    die "$name is over 2 GiB, too big for a GitHub release; pass a url"
-fi
+url=${2:-}
+[[ "$url" == https://?* ]] || die "pass the HTTPS download URL as the second argument"
 
 FEED_SPL=$(meta post-security-patch-level) \
 FEED_TYPE=$(getprop ro.aospa.build.variant) \

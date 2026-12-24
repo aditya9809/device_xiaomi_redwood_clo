@@ -1,7 +1,0 @@
-Battery
-- Under light and medium load the CPU now runs much closer to the speed
-  the work needs instead of 25% above it, so everyday use draws less
-  power. Games and heavy apps still ramp to full speed
-Charging
-- The faster charging profile now stays on: the device settings app
-  reset it to the default on every app switch

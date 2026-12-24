@@ -1,94 +1,70 @@
 Copyright (C) 2026 Paranoid Android
 
-# Device tree for Xiaomi Poco X5 Pro 5G / Redmi Note 12 Pro Speed (redwood)
+# POCO X5 Pro 5G / Redmi Note 12 Pro Speed (redwood)
 
-This is a CLO device tree for redwood, written and maintained by
-[Suvojeet Sengupta](https://github.com/suvojeet-sengupta).
+Development branch for Android 17, product `aospa_redwood`, targeting the
+CLO-based Paranoid Android Calcite source tree. This device configuration
+depends on AOSPA product files and Qualcomm components. It is not a standalone
+Qualcomm QSSI checkout. No full ROM build or phone test has been completed here.
 
-CLO stands for CodeLinaro (formerly CodeAurora), where Qualcomm publishes its
-Android sources. A CLO tree builds on Qualcomm's own QSSI and vendor
-components instead of the AOSP versions, the same base Paranoid Android uses.
-This tree builds Paranoid Android `calcite` (Android 17) and PenguinOS
-`celerity`.
+Based on [Suvojeet Sengupta's clo-6.12 tree](https://github.com/suvojeet-sengupta/device_xiaomi_redwood/tree/3a1a5bb617413427afaa4fa3ab0680b1047c834b)
+with selected [6.18 changes](https://github.com/suvojeet-sengupta/device_xiaomi_redwood_clo/tree/6.18)
+retaining original authorship. The pinned [Suvkernel prebuilt](https://github.com/Suvkernel/device_xiaomi_redwood-kernel-6.18/tree/f6f5f948501255726ff948646b7b8f590d113cbe)
+provides Linux 6.18.68-android17-5-Suvkernel, headers, DTB, DTBO and vendor ramdisk modules.
+[Kernel source](https://github.com/Suvkernel/redwood-6.18-kernel) is maintained separately.
+The patches project uses the shared clo-6.12 branch pinned by commit for 6.18.
+Vendor blobs and MIUI Camera are separate projects.
 
-## Specifications
+## Build server
 
-| Component | Details |
-|-----------|---------|
-| Chipset   | Qualcomm Snapdragon 778G 5G (SM7325) |
-| CPU       | Octa-core Kryo 670, up to 2.4 GHz |
-| GPU       | Adreno 642L |
-| RAM       | 6/8 GB LPDDR4X |
-| Storage   | 128/256 GB UFS 2.2 |
-| Display   | 6.67" AMOLED, 2400 x 1080, 120 Hz, HDR10+, Dolby Vision |
-| Battery   | 5000 mAh, 67 W charging |
-| Cameras   | 108 MP main, 8 MP ultra wide, 2 MP macro, 16 MP front |
-| Shipped   | Android 12 (MIUI 14) |
+Use a clean Linux workspace with the [Calcite prerequisites](https://github.com/AOSPA/manifest/tree/calcite).
+Initialize once, then choose **one** of the two setup options below. Remove conflicting
+local manifest entries before syncing. Keep local changes backed up because the patch
+project applies patches to other repositories during environment setup.
 
-![Poco X5 Pro 5G](https://i.blogs.es/98a725/poco-x5-pro/1366_2000.jpeg)
-
-## What's in the tree
-
-- Kernel: prebuilt 6.12.96-Suvkernel (Qualcomm KERNEL.PLATFORM.5.0 with AOSP
-  android16-6.12), from
-  `device/xiaomi/redwood-kernel-6.12`, with every module in the vendor
-  ramdisk. Source: [redwood-6.12-kernel](https://github.com/suvojeet-sengupta/redwood-6.12-kernel)
-  (`main`). The 5.4 ROM is the `clo` branch.
-- Vendor: extracted from stock HyperOS, in `vendor/xiaomi/redwood`
-- Camera: stock MIUI Camera, from [genie1997/redwood_miuicamera](https://github.com/genie1997/redwood_miuicamera) (`seventeen` branch) in `vendor/xiaomi/redwood-miuicamera`
-- Audio: Dolby Atmos, from `hardware/dolby`
-- Face unlock: ParanoidSense
-- Xiaomi parts: charging control and other device settings
-- Play Integrity: basic integrity out of the box, device and strong integrity
-  with Play Integrity Fix and Tricky Store
-- Gestures: double tap to wake, three finger swipe to screenshot
-- Power menu: restart to recovery or the bootloader, switched on in
-  System > Gestures > Power menu
-- App Lock, and a heads-up notifications switch in Notifications
-- Display: 120 Hz forced by default, adaptive refresh can be turned back on
-
-## Building
-
-You need a synced Paranoid Android `calcite` tree. The setup and build
-scripts for this branch are in
-[`clo-6.12-setup`](https://github.com/suvojeet-sengupta/device_xiaomi_redwood_clo/tree/clo-6.12-setup).
-Run these from the root of the tree:
-
-```bash
-git clone -b clo-6.12-setup https://github.com/suvojeet-sengupta/device_xiaomi_redwood_clo.git ~/redwood-6.12-setup
-~/redwood-6.12-setup/setup.sh
-~/redwood-6.12-setup/build.sh
+```sh
+repo init -u https://github.com/AOSPA/manifest -b calcite
+mkdir -p .repo/local_manifests
 ```
 
-`setup.sh` adds the redwood local manifest (this branch and the 6.12 kernel
-prebuilt), syncs the redwood repos and clones the signing keys into `~/keys`.
-`build.sh` builds a ROM signed with those keys; the flashable zip ends up in
-the tree root, and boot, vendor_boot and dtbo in `images/`. 6.12 builds
-stay out of the OTA feed.
+With the downloaded Git bundle, keep the device checkout local and sync only its dependencies.
 
-6.12 shares `/data` with the 5.4 ROM on the other slot: back up before
-flashing, and go back with `fastboot --set-active` if it doesn't boot.
-
-Keep a copy of your keys off the build machine: a build signed with other
-keys can't be flashed over yours without wiping data.
-
-The source patches redwood needs are kept in
-[device_xiaomi_redwood-patches](https://github.com/suvojeet-sengupta/device_xiaomi_redwood-patches),
-which the local manifest syncs to `device/xiaomi/redwood-patches`. They're
-applied when you run `envsetup.sh`, so there's nothing to apply by hand.
-
-## Updating vendor blobs
-
-Re-extract `vendor/xiaomi/redwood` whenever `proprietary-files.txt` changes,
-from a dump of the stock HyperOS firmware:
-
-```bash
-cd device/xiaomi/redwood
-./extract-files.py /path/to/stock/dump
+```sh
+git clone -b clo-6.18 /path/to/redwood-clo-6.18.bundle device/xiaomi/redwood
+sed '/path="device\/xiaomi\/redwood"/d' device/xiaomi/redwood/manifests/redwood.xml > .repo/local_manifests/redwood.xml
 ```
 
-## Credits
+After the fork is public, a fresh workspace can instead use the complete local manifest.
 
-- [Paranoid Android](https://github.com/AOSPA) and
-  [PenguinOS](https://github.com/Project-PenguinOS) for the ROMs and the qcom
-  common trees
+```sh
+curl -fL https://raw.githubusercontent.com/aditya9809/device_xiaomi_redwood_clo/clo-6.18/manifests/redwood.xml -o .repo/local_manifests/redwood.xml
+```
+
+For either setup, run from the ROM root.
+
+```sh
+repo sync -c --no-tags -j4
+python3 device/xiaomi/redwood/tools/check.py
+./rom-build.sh redwood -t userdebug
+```
+
+Check for failed patch applications in the build log. Use your own private keys
+for release signing. The original 6.12 OTA feed has been removed.
+
+## Host validation
+
+The check uses GNU Make to evaluate device variables without the external vendor
+includes. It verifies prebuilt hashes, module dependencies and load order entries,
+the ARM64 Image, headers and DTBO identity. To additionally apply the overlay,
+stage modules and round-trip partial header-v3 images, install device-tree-compiler,
+kmod, cpio and lz4 and run the following with AOSP mkbootimg tools.
+
+```sh
+python3 device/xiaomi/redwood/tools/smoke.py system/tools/mkbootimg
+```
+
+These temporary images omit Android init, recovery, proprietary payload and AVB
+signing. Never flash them. Verify final partition sizes, SELinux enforcing mode,
+encryption, display, touch, calls and mobile data, Wi-Fi, Bluetooth, cameras,
+audio, charging, thermal protection and suspend on actual redwood hardware
+before considering a release.
