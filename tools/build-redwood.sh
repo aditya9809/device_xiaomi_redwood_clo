@@ -34,7 +34,7 @@ import xml.etree.ElementTree as ET
 tree = ET.parse(sys.argv[1])
 project = tree.find("project[@path='device/xiaomi/redwood']")
 project.set("revision", sys.argv[2])
-project.set("upstream", "refs/heads/clo-6.18")
+project.set("upstream", "refs/heads/clo-7.3")
 tree.write(".repo/local_manifests/redwood.xml", encoding="utf-8", xml_declaration=True)
 PYTHON
     repo sync --current-branch --no-tags -j4

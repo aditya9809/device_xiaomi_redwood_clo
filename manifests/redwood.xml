@@ -7,10 +7,10 @@
   <project path="hardware/qcom/media" name="AOSPA/android_hardware_qcom_media" remote="aospa" revision="calcite-888" />
 
   <!-- redwood -->
-  <project path="device/xiaomi/redwood" name="aditya9809/device_xiaomi_redwood_clo" remote="github" revision="clo-6.18" />
+  <project path="device/xiaomi/redwood" name="aditya9809/device_xiaomi_redwood_clo" remote="github" revision="clo-7.3" />
   <project path="device/xiaomi/redwood-patches" name="suvojeet-sengupta/device_xiaomi_redwood-patches" remote="github" revision="a8471887d7d1c6588a83c54996d5f49cd81afe03" upstream="refs/heads/clo-6.12" />
-  <!-- 6.18.68-android17-5-Suvkernel, ACK android17-6.18 + the lahaina platform -->
-  <project path="device/xiaomi/redwood-kernel-6.18" name="Suvkernel/device_xiaomi_redwood-kernel-6.18" remote="github" revision="f6f5f948501255726ff948646b7b8f590d113cbe" upstream="refs/heads/main" />
+  <!-- 7.3.6-android18-Suvkernel, build 95 noroot, ACK android18-7.3 + the lahaina platform -->
+  <project path="device/xiaomi/redwood-kernel-7.3" name="Suvkernel/device_xiaomi_redwood-kernel-7.3" remote="github" revision="001e8bf6379add4c498c3e382a47e5a5a8bc821c" upstream="refs/heads/noroot" />
   <project path="vendor/xiaomi/redwood" name="suvojeet-sengupta/vendor_xiaomi_redwood" remote="github" revision="2f28b9e70d7423e9e9d0625397b44e2bfb779679" upstream="refs/heads/clo" />
   <project path="vendor/xiaomi/redwood-miuicamera" name="genie1997/redwood_miuicamera" remote="github" revision="seventeen" clone-depth="1" />
   <project path="packages/apps/ParanoidSense" name="AOSPA/android_packages_apps_ParanoidSense" remote="aospa" revision="calcite" />

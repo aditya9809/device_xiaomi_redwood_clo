@@ -6,7 +6,7 @@
 
 namespace redwood {
 
-// Suvkernel redwood-6.18-modules at 75b07a8, redwood/xiaomitouch/xiaomi_touch.{c,h}.
+// Suvkernel redwood-7.3-modules at a069756, redwood/xiaomitouch/xiaomi_touch.{c,h}.
 // SET_CUR_VALUE transfers all MAX_BUF_SIZE words in both directions.
 constexpr unsigned long kSetCurrentValue = 0x5400;
 using TouchCommand = std::array<int32_t, 256>;

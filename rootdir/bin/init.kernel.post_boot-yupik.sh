@@ -92,7 +92,7 @@ configure_policy 0 300000
 configure_policy 4 691200
 configure_policy 7 806400
 
-# Keep the platform suspend path selected by the redwood 6.18 tree.
+# Keep the platform suspend path selected by the redwood 7.3 tree.
 echo s2idle > /sys/power/mem_sleep
 
 configure_memory_parameters

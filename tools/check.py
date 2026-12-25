@@ -9,7 +9,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parents[1]
 TOP = HERE.parents[2]
-K = HERE.parent / "redwood-kernel-6.18"
+K = HERE.parent / "redwood-kernel-7.3"
 
 
 def require(ok, reason):
@@ -50,13 +50,14 @@ def runtime_config(image, load):
     require(start >= 0, "missing embedded kernel configuration")
     config = set(zlib.decompress(image[start + 8:], wbits=31).decode().splitlines())
     required = {
+        "CONFIG_ANDROID_BINDER_IPC_RUST=y",
         "CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y", "CONFIG_UCLAMP_TASK_GROUP=y",
         "CONFIG_PSI=y", "CONFIG_MEMCG=y", "CONFIG_LRU_GEN=y", "CONFIG_LRU_GEN_WALKS_MMU=y",
         "CONFIG_ZRAM=m", "CONFIG_ZRAM_BACKEND_LZ4=y", "CONFIG_ZRAM_BACKEND_ZSTD=y",
         "CONFIG_ZRAM_MULTI_COMP=y", "CONFIG_ZRAM_TRACK_ENTRY_ACTIME=y",
     }
     require(required <= config, f"missing runtime options: {sorted(required - config)}")
-    modules = {"zram.ko", "zsmalloc.ko", "sched-wlt.ko", "xiaomi_touch.ko"}
+    modules = {"scmi-clk.ko", "sched-cass.ko", "zram.ko", "zsmalloc.ko", "sched-wlt.ko", "xiaomi_touch.ko"}
     require(modules <= set(load), f"missing runtime modules: {sorted(modules - set(load))}")
     require("sched-walt.ko" not in load, "review sched-wlt policy before loading WALT")
     print("Kernel scheduler, touch, MGLRU and zram configuration checks passed")
@@ -82,7 +83,7 @@ def kernel(b):
     load = b["BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD"].split()
     require(len(modules) == int(info["modules"]), "module count")
     require(len(load) == len(set(load)) and set(load) <= {p.name for p in modules}
-            and "rust_binder.ko" in load, "invalid modules.load")
+            and "rust_binder.ko" not in load, "invalid modules.load")
     runtime_config(image, load)
     names, dependencies = set(), set()
     graph = {}

@@ -2,6 +2,19 @@ Copyright (C) 2026 Paranoid Android
 
 # POCO X5 Pro 5G / Redmi Note 12 Pro Speed (redwood)
 
+## V8 experimental kernel migration
+
+Based on V7 (b432e26). This branch pairs Android 17 userspace with Suvkernel
+5.0 build 95 **noroot**. Use the complete matched prebuilt set. Never combine
+boot, vendor_boot, DTBO or modules from different builds. Keep a backup and
+a complete working image set for recovery. The 6.18 branch remains separate.
+
+Rust Binder is compiled into the Image. First-stage init uses the supplied
+7.3 modules.load including scmi-clk. The prebuilt retains vendor-compatible
+headers. Upstream PixelOS results do not establish compatibility with Calcite.
+Check early mount, Binder, netd/BPF startup, SELinux, modem registration,
+suspend, charging and all hardware below before considering daily use.
+
 Development branch for Android 17, product `aospa_redwood`, targeting the
 CLO-based Paranoid Android Calcite source tree. This device configuration
 depends on AOSPA product files and Qualcomm components. It is not a standalone
@@ -9,10 +22,11 @@ Qualcomm QSSI checkout. No full ROM build or phone test has been completed here.
 
 Based on [Suvojeet Sengupta's clo-6.12 tree](https://github.com/suvojeet-sengupta/device_xiaomi_redwood/tree/3a1a5bb617413427afaa4fa3ab0680b1047c834b)
 with selected [6.18 changes](https://github.com/suvojeet-sengupta/device_xiaomi_redwood_clo/tree/6.18)
-retaining original authorship. The pinned [Suvkernel prebuilt](https://github.com/Suvkernel/device_xiaomi_redwood-kernel-6.18/tree/f6f5f948501255726ff948646b7b8f590d113cbe)
-provides Linux 6.18.68-android17-5-Suvkernel, headers, DTB, DTBO and vendor ramdisk modules.
-[Kernel source](https://github.com/Suvkernel/redwood-6.18-kernel) is maintained separately.
-The patches project uses the shared clo-6.12 branch pinned by commit for 6.18.
+retaining original authorship. The pinned [Suvkernel prebuilt](https://github.com/Suvkernel/device_xiaomi_redwood-kernel-7.3/tree/001e8bf6379add4c498c3e382a47e5a5a8bc821c)
+provides Linux 7.3.6-android18-Suvkernel, headers, DTB, DTBO and vendor ramdisk modules.
+[Kernel source](https://github.com/Suvkernel/redwood-7.3-kernel) is maintained separately.
+The matching [modules source](https://github.com/Suvkernel/redwood-7.3-modules/tree/a069756) is recorded in build-info.txt.
+The patches project uses the shared clo-6.12 branch inherited from V7.
 Vendor blobs and MIUI Camera are separate projects.
 
 ## Build server
@@ -30,14 +44,14 @@ mkdir -p .repo/local_manifests
 With the downloaded Git bundle, keep the device checkout local and sync only its dependencies.
 
 ```sh
-git clone -b clo-6.18 /path/to/redwood-clo-6.18.bundle device/xiaomi/redwood
+git clone -b clo-7.3 /path/to/redwood-clo-7.3.bundle device/xiaomi/redwood
 sed '/path="device\/xiaomi\/redwood"/d' device/xiaomi/redwood/manifests/redwood.xml > .repo/local_manifests/redwood.xml
 ```
 
-After the fork is public, a fresh workspace can instead use the complete local manifest.
+A fresh workspace can instead use the complete local manifest.
 
 ```sh
-curl -fL https://raw.githubusercontent.com/aditya9809/device_xiaomi_redwood_clo/clo-6.18/manifests/redwood.xml -o .repo/local_manifests/redwood.xml
+curl -fL https://raw.githubusercontent.com/aditya9809/device_xiaomi_redwood_clo/clo-7.3/manifests/redwood.xml -o .repo/local_manifests/redwood.xml
 ```
 
 For either setup, run from the ROM root.
@@ -118,7 +132,7 @@ Compare with commit `406465c` using the same firmware and workloads.
 
 ## V3 power, scheduler and memory checks
 
-This branch targets the pinned Android 17 kernel and its sched-wlt module.
+This branch targets the pinned android18-7.3 kernel and its sched-wlt module.
 The boot script leaves swap to Android's mmd, preserves higher CPU frequency
 requests and skips floors above the current maximum. The Qualcomm perf
 profiles in the pinned patches project still handle launch and scroll boosts.
@@ -223,7 +237,7 @@ the results. Presence alone cannot establish hardware operation.
 | Sensors and peripherals | Verify rotation, compass, proximity during calls, light sensor, haptics, IR, USB data and OTG. Test NFC only on equipped SKUs |
 | Power and stability | Check power-off charging, repeated wake, thermal status, reboot, encrypted storage and SELinux enforcing mode |
 
-## Daily use candidate (clo-6.18)
+## Daily use validation (clo-7.3)
 
 Use a debug build for bring-up only. The device tree now leaves ADB authorization,
 root and USB defaults to the platform. Persistent logcat is opt-in with
@@ -252,14 +266,14 @@ same firmware and build variant before release.
 - Compare app installs and camera saves with the default F2FS fsync behavior.
   The previous no-barrier optimization is removed for write durability.
 
-## V7 build candidate
+## V8 build candidate
 
-The V7 source kit contains the device files and a REVISION file. Extract
+The downloadable V8 source kit contains the device files and a REVISION file. Extract
 it outside a fresh build directory on a Linux Android build host with repo,
 Git, Python 3, Make, binutils and device-tree-compiler. Budget roughly 500 GB
 free and 64 GB RAM. From the extracted kit run
 
-    bash tools/build-redwood.sh "$HOME/android/redwood-v7"
+    bash tools/build-redwood.sh "$HOME/android/redwood-v8"
 
 The launcher uses the exact device commit from the kit, pulls the remaining
 projects over the network and runs the Calcite userdebug builder. It records

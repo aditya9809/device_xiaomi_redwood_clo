@@ -6,7 +6,7 @@
 #
 
 DEVICE_PATH := device/xiaomi/redwood
-KERNEL_PATH := device/xiaomi/redwood-kernel-6.18
+KERNEL_PATH := device/xiaomi/redwood-kernel-7.3
 
 BOARD_VENDOR := xiaomi
 
@@ -105,9 +105,7 @@ BOARD_KERNEL_CMDLINE += iommu.strict=1
 # interconnects kept their boot-time INT_MAX votes, DDR stayed at
 # 1555-2092 MHz and AOSS, CX and DDR sleep were never reached.
 BOARD_KERNEL_CMDLINE += deferred_probe_timeout=30 fw_devlink.sync_state=timeout
-# 6.18 checks netlink messages against allowxperm rules the 6.12-era vendor
-# policy doesn't have; fall back to nlmsg_read/nlmsg_write for those
-BOARD_KERNEL_CMDLINE += redwood.nlmsg_legacy
+# Suvkernel 7.3 enables legacy vendor netlink compatibility by default.
 
 # Kernel - Prebuilt
 TARGET_PREBUILT_KERNEL := $(KERNEL_PATH)/Image
