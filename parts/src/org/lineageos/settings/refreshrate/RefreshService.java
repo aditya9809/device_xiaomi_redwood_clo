@@ -40,27 +40,31 @@ public class RefreshService extends Service {
     private RefreshUtils mRefreshUtils;
     private IActivityTaskManager mTasks;
     private String mPreviousApp;
+    private volatile boolean mStopped;
 
     private final Runnable mUpdate = () -> {
-        try {
-            if (!getSystemService(PowerManager.class).isInteractive()) {
-                mRefreshUtils.setRefreshRate(null);
-                mPreviousApp = null;
-                return;
+        if (mStopped) return;
+        String pkg = null;
+        PowerManager power = getSystemService(PowerManager.class);
+        if (power.isInteractive() && !power.isPowerSaveMode()) {
+            try {
+                RootTaskInfo info = mTasks.getFocusedRootTaskInfo();
+                if (info != null && info.topActivity != null) {
+                    pkg = info.topActivity.getPackageName();
+                }
+            } catch (RemoteException e) {
+                Log.w(TAG, "Could not read foreground task", e);
             }
-            RootTaskInfo info = mTasks.getFocusedRootTaskInfo();
-            if (info == null || info.topActivity == null) return;
-            String pkg = info.topActivity.getPackageName();
-            if (!pkg.equals(mPreviousApp)) {
-                mRefreshUtils.setRefreshRate(pkg);
-                mPreviousApp = pkg;
-            }
-        } catch (RemoteException e) {
-            Log.w(TAG, "Could not read foreground task", e);
+        }
+        // Also reconcile a pending override after a sticky service restart.
+        if (pkg == null || !pkg.equals(mPreviousApp)) {
+            mRefreshUtils.setRefreshRate(pkg);
+            mPreviousApp = pkg;
         }
     };
 
     private void scheduleUpdate() {
+        if (mStopped) return;
         mWorker.removeCallbacks(mUpdate);
         mWorker.post(mUpdate);
     }
@@ -88,7 +92,8 @@ public class RefreshService extends Service {
         mTasks = ActivityTaskManager.getService();
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
-        registerReceiver(mReceiver, filter);
+        filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         try {
             mTasks.registerTaskStackListener(mTaskListener);
         } catch (RemoteException e) {
@@ -98,6 +103,7 @@ public class RefreshService extends Service {
 
     @Override
     public void onDestroy() {
+        mStopped = true;
         unregisterReceiver(mReceiver);
         try {
             mTasks.unregisterTaskStackListener(mTaskListener);

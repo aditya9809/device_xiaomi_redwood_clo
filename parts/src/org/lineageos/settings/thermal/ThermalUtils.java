@@ -92,27 +92,43 @@ public final class ThermalUtils {
         return mAppliedScene != null;
     }
 
+    static boolean supportsTouchModes() {
+        return FileUtils.isFileWritable(Constants.FILE_TOUCH_TOLERANCE)
+                && FileUtils.isFileWritable(Constants.FILE_TOUCH_UP_THRESHOLD)
+                && FileUtils.isFileWritable(Constants.FILE_TOUCH_EDGE_FILTER);
+    }
+
     private void updateTouchModes(String packageName) {
-        String values = mSharedPrefs.getString(packageName, null);
+        String values = Constants.touchValues(mSharedPrefs.getString(packageName, null));
         resetTouchModes();
 
-        if (values == null || values.isEmpty()) {
+        if (!values.startsWith("1,") || !supportsTouchModes()) {
             return;
         }
 
         String[] value = values.split(",");
-        if (value.length <= Constants.TOUCH_RESISTANT) return;
         String gameMode = value[Constants.TOUCH_GAME_MODE];
         String touchResponse = value[Constants.TOUCH_RESPONSE];
         String touchSensitivity = value[Constants.TOUCH_SENSITIVITY];
         String touchResistant = value[Constants.TOUCH_RESISTANT];
 
-        FileUtils.writeLine(Constants.FILE_TOUCH_TOLERANCE, touchSensitivity);
-        FileUtils.writeLine(Constants.FILE_TOUCH_UP_THRESHOLD, touchResponse);
-        FileUtils.writeLine(Constants.FILE_TOUCH_EDGE_FILTER, touchResistant);
-        SystemProperties.set(Constants.PROP_TOUCH_GAME_MODE, gameMode);
-
         mTouchModeChanged = true;
+        if (!FileUtils.writeLine(Constants.FILE_TOUCH_TOLERANCE, touchSensitivity)
+                || !FileUtils.writeLine(Constants.FILE_TOUCH_UP_THRESHOLD, touchResponse)
+                || !FileUtils.writeLine(Constants.FILE_TOUCH_EDGE_FILTER, touchResistant)
+                || !setGameMode(gameMode)) {
+            resetTouchModes();
+        }
+    }
+
+    private static boolean setGameMode(String value) {
+        try {
+            SystemProperties.set(Constants.PROP_TOUCH_GAME_MODE, value);
+            return true;
+        } catch (RuntimeException e) {
+            android.util.Log.w("ThermalUtils", "Touch mode unavailable", e);
+            return false;
+        }
     }
 
     protected void resetTouchModes() {
@@ -123,7 +139,7 @@ public final class ThermalUtils {
         FileUtils.writeLine(Constants.FILE_TOUCH_TOLERANCE, Constants.DEFAULT_TOUCH_TOLERANCE);
         FileUtils.writeLine(Constants.FILE_TOUCH_UP_THRESHOLD, Constants.DEFAULT_TOUCH_UP_THRESHOLD);
         FileUtils.writeLine(Constants.FILE_TOUCH_EDGE_FILTER, Constants.DEFAULT_TOUCH_EDGE_FILTER);
-        SystemProperties.set(Constants.PROP_TOUCH_GAME_MODE, "0");
+        setGameMode("0");
 
         mTouchModeChanged = false;
     }

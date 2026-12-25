@@ -222,3 +222,32 @@ the results. Presence alone cannot establish hardware operation.
 | Display and input | Check brightness, 60/120 Hz, touch edges, double tap, fingerprint enrollment and unlock |
 | Sensors and peripherals | Verify rotation, compass, proximity during calls, light sensor, haptics, IR, USB data and OTG. Test NFC only on equipped SKUs |
 | Power and stability | Check power-off charging, repeated wake, thermal status, reboot, encrypted storage and SELinux enforcing mode |
+
+## Daily use candidate (clo-6.18)
+
+Use a debug build for bring-up only. The device tree now leaves ADB authorization,
+root and USB defaults to the platform. Persistent logcat is opt-in with
+`REDWOOD_BOOT_DEBUG=true` on userdebug/eng. Upgrades can retain old persistent
+properties, so check USB authorization and log storage after an OTA as well.
+
+User images no longer request disabled AVB verification and hashtrees.
+Debug variants retain the original vbmeta flags. Release signing must replace
+the development keys. Verify the signed image chain, first boot, encrypted
+data unlock, recovery and an A/B update on an unlocked test phone before
+daily use. A successful debug boot does not establish that a user image boots.
+Keep the bootloader unlocked.
+
+In addition to the hardware checks above, compare these behaviors on the
+same firmware and build variant before release.
+
+- Start from adaptive refresh, apply a per-app rate, then switch apps,
+  toggle Battery Saver, turn the display off and reboot. Check that the
+  previous range returns and a manual rate change is preserved.
+- Check thermal and refresh lists with many apps installed. Touch sliders
+  require writable driver controls. Turning game mode off must restore defaults.
+- Stop speaker cleaning early, leave its screen and check the timeout.
+  Check DC dimming from Settings and Quick Settings after a reboot.
+- Check Wi-Fi reconnection after suspend. The WLAN configuration no longer
+  requests a host crash on firmware timeout. Actual recovery depends on the driver.
+- Compare app installs and camera saves with the default F2FS fsync behavior.
+  The previous no-barrier optimization is removed for write durability.

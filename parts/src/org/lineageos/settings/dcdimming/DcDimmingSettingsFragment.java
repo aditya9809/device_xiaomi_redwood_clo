@@ -31,6 +31,7 @@ public class DcDimmingSettingsFragment extends PreferenceFragment
         if (supported) {
             dcDimmingPreference.setOnPreferenceChangeListener(this);
         } else {
+            dcDimmingPreference.setPersistent(false);
             dcDimmingPreference.setChecked(false);
             dcDimmingPreference.setSummary(R.string.dc_dimming_unavailable);
         }
@@ -38,7 +39,7 @@ public class DcDimmingSettingsFragment extends PreferenceFragment
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        DcDimmingUtils.setEnabled(getActivity(), (Boolean) newValue);
+        if (!DcDimmingUtils.setEnabled(getActivity(), (Boolean) newValue)) return false;
         DcDimmingTileService.updateTile(getActivity());
         return true;
     }

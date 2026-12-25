@@ -73,7 +73,7 @@ public final class FileUtils {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(fileName))) {
             writer.write(value);
             return true;
-        } catch (IOException e) {
+        } catch (IOException | SecurityException e) {
             Log.e(TAG, "Could not write to file " + fileName, e);
             return false;
         }

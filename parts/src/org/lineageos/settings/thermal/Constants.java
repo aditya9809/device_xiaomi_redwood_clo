@@ -32,6 +32,11 @@ public class Constants {
     public static final String DEFAULT_TOUCH_TOLERANCE = "0";
     public static final String DEFAULT_TOUCH_EDGE_FILTER = "2";
 
+    // Format and ranges match res/values/integers.xml.
+    static String touchValues(String saved) {
+        return saved != null && saved.matches("[01],[0-3],[0-2],[0-3]") ? saved : "0,3,0,2";
+    }
+
     public static final String PREF_TOUCH_GAME_MODE = "touch_game_mode";
     public static final String PREF_TOUCH_RESISTANT = "touch_resistant";
     public static final String PREF_TOUCH_RESPONSE = "touch_response";

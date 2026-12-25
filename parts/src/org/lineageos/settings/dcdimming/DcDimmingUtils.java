@@ -34,9 +34,10 @@ public final class DcDimmingUtils {
         return getPreferences(context).getBoolean(KEY_DC_DIMMING, false);
     }
 
-    public static void setEnabled(Context context, boolean enable) {
+    public static boolean setEnabled(Context context, boolean enable) {
+        if (!isSupported() || !writeNode(enable)) return false;
         getPreferences(context).edit().putBoolean(KEY_DC_DIMMING, enable).apply();
-        writeNode(enable);
+        return true;
     }
 
     public static void restore(Context context) {
@@ -45,10 +46,12 @@ public final class DcDimmingUtils {
         }
     }
 
-    private static void writeNode(boolean enable) {
+    private static boolean writeNode(boolean enable) {
         if (!FileUtils.writeLine(DC_DIMMING_NODE, enable ? "1" : "0")) {
             Log.e(TAG, "Failed to " + (enable ? "enable" : "disable") + " DC dimming");
+            return false;
         }
+        return true;
     }
 
     private static SharedPreferences getPreferences(Context context) {

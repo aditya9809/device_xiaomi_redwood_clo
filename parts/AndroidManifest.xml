@@ -47,7 +47,7 @@
 
         <service
             android:name=".refreshrate.RefreshService"
-            android:permission="RefreshService">
+            android:exported="false">
         </service>
 
         <activity
@@ -131,11 +131,11 @@
          <activity
             android:name=".thermal.TouchSettingsActivity"
             android:theme="@style/Theme.SubSettingsBase"
-            android:exported="true" />
+            android:exported="false" />
 
         <service
             android:name=".thermal.ThermalService"
-            android:permission="ThermalService">
+            android:exported="false">
         </service>
 
     </application>

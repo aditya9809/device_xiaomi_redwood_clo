@@ -38,10 +38,14 @@ public final class RefreshUtils {
     protected static final int STATE_EXTREME = 3;
 
     private final SharedPreferences mPrefs;
+    // Settings.System outlives this service. Keep recovery data separate
+    // from the profile list and use it only while we still own the range.
+    private static final String BASE_MIN = "refresh_base_min";
+    private static final String BASE_PEAK = "refresh_base_peak";
+    private static final String LAST_MIN = "refresh_last_min";
+    private static final String LAST_PEAK = "refresh_last_peak";
     private String mSaved;
     private RefreshPolicy mPolicy;
-    private RefreshPolicy.Range mBaseline;
-    private RefreshPolicy.Range mApplied;
 
     protected RefreshUtils(Context context) {
         mPrefs = PreferenceManager.getDefaultSharedPreferences(context);
@@ -58,7 +62,8 @@ public final class RefreshUtils {
     }
 
     public static void initialize(Context context) {
-        if (!new RefreshUtils(context).policy().isEmpty()) {
+        RefreshUtils utils = new RefreshUtils(context);
+        if (!utils.policy().isEmpty() || utils.mPrefs.contains(LAST_PEAK)) {
             context.startServiceAsUser(new Intent(context, RefreshService.class), UserHandle.CURRENT);
         }
     }
@@ -91,14 +96,27 @@ public final class RefreshUtils {
 
     void setRefreshRate(String packageName) {
         int peak = packageName == null ? 0 : policy().peak(packageName);
-        if (peak == 0 && mApplied == null) return;
+        boolean pending = mPrefs.contains(LAST_PEAK);
+        if (peak == 0 && !pending) return;
         RefreshPolicy.Range current = read(mContext);
-        // Respect changes from Quick Settings or Display settings while a profile was active.
-        if (mApplied == null || current.min != mApplied.min || current.peak != mApplied.peak) {
-            mBaseline = current;
+        RefreshPolicy.Range baseline = current;
+        if (pending && current.min == mPrefs.getFloat(LAST_MIN, -1f)
+                && current.peak == mPrefs.getFloat(LAST_PEAK, -1f)) {
+            baseline = new RefreshPolicy.Range(mPrefs.getFloat(BASE_MIN, current.min),
+                    mPrefs.getFloat(BASE_PEAK, current.peak));
         }
-        RefreshPolicy.Range target = mBaseline.override(peak);
+        RefreshPolicy.Range target = baseline.override(peak);
+        if (target.min == baseline.min && target.peak == baseline.peak) {
+            apply(mContext, current, baseline);
+            if (pending) {
+                mPrefs.edit().remove(BASE_MIN).remove(BASE_PEAK)
+                        .remove(LAST_MIN).remove(LAST_PEAK).apply();
+            }
+            return;
+        }
+        if (current.min == target.min && current.peak == target.peak) return;
+        mPrefs.edit().putFloat(BASE_MIN, baseline.min).putFloat(BASE_PEAK, baseline.peak)
+                .putFloat(LAST_MIN, target.min).putFloat(LAST_PEAK, target.peak).apply();
         apply(mContext, current, target);
-        mApplied = peak == 0 ? null : target;
     }
 }

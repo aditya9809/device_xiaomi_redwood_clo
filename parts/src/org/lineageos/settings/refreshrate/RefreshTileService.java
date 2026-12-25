@@ -40,6 +40,10 @@ public class RefreshTileService extends TileService {
                 }
             }
         }
+        for (int blocked : getResources().getIntArray(
+                org.lineageos.settings.R.array.refresh_rate_tile_blocklist)) {
+            rates.remove(blocked);
+        }
         if (rates.size() < 2) {
             tile.setState(Tile.STATE_UNAVAILABLE);
             tile.updateTile();

@@ -19,8 +19,6 @@ import android.annotation.Nullable;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -44,12 +42,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.android.settingslib.applications.ApplicationsState;
 
 import org.lineageos.settings.R;
+import org.lineageos.settings.utils.LauncherFilter;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 public class ThermalSettingsFragment extends PreferenceFragment
         implements ApplicationsState.Callbacks {
@@ -57,9 +54,10 @@ public class ThermalSettingsFragment extends PreferenceFragment
     private AllPackagesAdapter mAllPackagesAdapter;
     private ApplicationsState mApplicationsState;
     private ApplicationsState.Session mSession;
-    private ActivityFilter mActivityFilter;
+    private LauncherFilter mLauncherFilter;
 
     private ThermalUtils mThermalUtils;
+    private boolean mTouchSupported;
     private RecyclerView mAppsRecyclerView;
 
     @Override
@@ -73,11 +71,12 @@ public class ThermalSettingsFragment extends PreferenceFragment
         mApplicationsState = ApplicationsState.getInstance(getActivity().getApplication());
         mSession = mApplicationsState.newSession(this);
         mSession.onResume();
-        mActivityFilter = new ActivityFilter(getActivity().getPackageManager());
+        mLauncherFilter = new LauncherFilter(getActivity().getPackageManager());
 
-        mAllPackagesAdapter = new AllPackagesAdapter(getActivity());
+        mAllPackagesAdapter = new AllPackagesAdapter();
 
         mThermalUtils = new ThermalUtils(getActivity());
+        mTouchSupported = ThermalUtils.supportsTouchModes();
     }
 
     @Override
@@ -112,15 +111,13 @@ public class ThermalSettingsFragment extends PreferenceFragment
 
     @Override
     public void onPackageListChanged() {
-        mActivityFilter.updateLauncherInfoList();
         rebuild();
     }
 
     @Override
     public void onRebuildComplete(ArrayList<ApplicationsState.AppEntry> entries) {
-        if (entries != null) {
+        if (entries != null && isAdded() && getView() != null) {
             handleAppEntries(entries);
-            mAllPackagesAdapter.notifyDataSetChanged();
         }
     }
 
@@ -152,13 +149,12 @@ public class ThermalSettingsFragment extends PreferenceFragment
     private void handleAppEntries(List<ApplicationsState.AppEntry> entries) {
         final ArrayList<String> sections = new ArrayList<String>();
         final ArrayList<Integer> positions = new ArrayList<Integer>();
-        final PackageManager pm = getActivity().getPackageManager();
         String lastSectionIndex = null;
         int offset = 0;
 
         for (int i = 0; i < entries.size(); i++) {
             final ApplicationInfo info = entries.get(i).info;
-            final String label = (String) info.loadLabel(pm);
+            final String label = entries.get(i).label;
             final String sectionIndex;
 
             if (!info.enabled) {
@@ -183,7 +179,7 @@ public class ThermalSettingsFragment extends PreferenceFragment
     }
 
     private void rebuild() {
-        mSession.rebuild(mActivityFilter, ApplicationsState.ALPHA_COMPARATOR);
+        mSession.rebuild(mLauncherFilter, ApplicationsState.ALPHA_COMPARATOR);
     }
 
     private int getStateDrawable(int state) {
@@ -276,10 +272,6 @@ public class ThermalSettingsFragment extends PreferenceFragment
         private String[] mSections;
         private int[] mPositions;
 
-        public AllPackagesAdapter(Context context) {
-            mActivityFilter = new ActivityFilter(context.getPackageManager());
-        }
-
         @Override
         public int getItemCount() {
             return mEntries.size();
@@ -305,10 +297,12 @@ public class ThermalSettingsFragment extends PreferenceFragment
                 return;
             }
 
-            holder.mode.setAdapter(new ModeAdapter(context));
-            holder.mode.setOnItemSelectedListener(this);
+            holder.mode.setOnItemSelectedListener(null);
+            if (holder.mode.getAdapter() == null) {
+                holder.mode.setAdapter(new ModeAdapter(context));
+            }
             holder.touchIcon.setOnClickListener(v -> {
-            Intent intent = new Intent(getActivity(), TouchSettingsActivity.class);
+                Intent intent = new Intent(getActivity(), TouchSettingsActivity.class);
                 intent.putExtra("appName", entry.label);
                 intent.putExtra("packageName", entry.info.packageName);
                 startActivity(intent);
@@ -321,8 +315,9 @@ public class ThermalSettingsFragment extends PreferenceFragment
             int packageState = mThermalUtils.getStateForPackage(entry.info.packageName);
             holder.mode.setSelection(packageState, false);
             holder.mode.setTag(entry);
-            if (packageState == ThermalUtils.STATE_BENCHMARK ||
-                packageState == ThermalUtils.STATE_GAMING) {
+            holder.mode.setOnItemSelectedListener(this);
+            if (mTouchSupported && (packageState == ThermalUtils.STATE_BENCHMARK
+                    || packageState == ThermalUtils.STATE_GAMING)) {
                 holder.touchIcon.setVisibility(View.VISIBLE);
             } else {
                 holder.touchIcon.setVisibility(View.INVISIBLE);
@@ -349,7 +344,8 @@ public class ThermalSettingsFragment extends PreferenceFragment
             int currentState = mThermalUtils.getStateForPackage(entry.info.packageName);
             if (currentState != position) {
                 mThermalUtils.writePackage(entry.info.packageName, position);
-                notifyDataSetChanged();
+                int row = mEntries.indexOf(entry);
+                if (row >= 0) notifyItemChanged(row);
             }
         }
 
@@ -388,46 +384,6 @@ public class ThermalSettingsFragment extends PreferenceFragment
         @Override
         public Object[] getSections() {
             return mSections;
-        }
-    }
-
-    private class ActivityFilter implements ApplicationsState.AppFilter {
-
-        private final PackageManager mPackageManager;
-        private final List<String> mLauncherResolveInfoList = new ArrayList<String>();
-
-        private ActivityFilter(PackageManager packageManager) {
-            this.mPackageManager = packageManager;
-
-            updateLauncherInfoList();
-        }
-
-        public void updateLauncherInfoList() {
-            Intent i = new Intent(Intent.ACTION_MAIN);
-            i.addCategory(Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> resolveInfoList = mPackageManager.queryIntentActivities(i, 0);
-
-            synchronized (mLauncherResolveInfoList) {
-                mLauncherResolveInfoList.clear();
-                for (ResolveInfo ri : resolveInfoList) {
-                    mLauncherResolveInfoList.add(ri.activityInfo.packageName);
-                }
-            }
-        }
-
-        @Override
-        public void init() {
-        }
-
-        @Override
-        public boolean filterApp(ApplicationsState.AppEntry entry) {
-            boolean show = !mAllPackagesAdapter.mEntries.contains(entry.info.packageName);
-            if (show) {
-                synchronized (mLauncherResolveInfoList) {
-                    show = mLauncherResolveInfoList.contains(entry.info.packageName);
-                }
-            }
-            return show;
         }
     }
 }
