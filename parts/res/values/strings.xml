@@ -17,7 +17,7 @@
 -->
 <resources>
     <string name="xiaomi_parts_title">Xiaomi Parts</string>
-    <string name="xiaomi_parts_summary">Display, app profiles and speaker cleaning</string>
+    <string name="xiaomi_parts_summary">App profiles, display, battery and device status</string>
     <string name="xiaomi_parts_profiles">App profiles</string>
     <string name="xiaomi_parts_display">Display</string>
     <string name="xiaomi_parts_audio">Audio</string>

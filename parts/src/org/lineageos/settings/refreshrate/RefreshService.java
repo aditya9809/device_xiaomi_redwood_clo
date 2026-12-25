@@ -16,6 +16,8 @@
 
 package org.lineageos.settings.refreshrate;
 
+import org.lineageos.settings.ProfileSwitch;
+
 import android.app.ActivityTaskManager;
 import android.app.ActivityTaskManager.RootTaskInfo;
 import android.app.IActivityTaskManager;
@@ -47,7 +49,7 @@ public class RefreshService extends Service {
         if (mStopped) return;
         String pkg = null;
         PowerManager power = getSystemService(PowerManager.class);
-        mTrackTasks = power.isInteractive() && !power.isPowerSaveMode();
+        mTrackTasks = ProfileSwitch.enabled(this) && power.isInteractive() && !power.isPowerSaveMode();
         if (mTrackTasks) {
             try {
                 RootTaskInfo info = mTasks.getFocusedRootTaskInfo();

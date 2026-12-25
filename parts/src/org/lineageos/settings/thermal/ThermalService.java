@@ -16,6 +16,8 @@
 
 package org.lineageos.settings.thermal;
 
+import org.lineageos.settings.ProfileSwitch;
+
 import android.app.ActivityTaskManager;
 import android.app.Service;
 import android.app.TaskStackListener;
@@ -49,7 +51,8 @@ public class ThermalService extends Service {
     private final Runnable mUpdate = () -> {
         if (mStopped) return;
         String pkg = null;
-        boolean track = ThermalPolicy.allowProfiles(mPower.isInteractive(), mOnBattery,
+        boolean track = ProfileSwitch.enabled(this)
+                && ThermalPolicy.allowProfiles(mPower.isInteractive(), mOnBattery,
                 mPower.isPowerSaveMode(), mThermalClear);
         if (track != mTrackTasks) {
             mTrackTasks = track;
@@ -158,6 +161,7 @@ public class ThermalService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        scheduleUpdate();
         return START_STICKY;
     }
 

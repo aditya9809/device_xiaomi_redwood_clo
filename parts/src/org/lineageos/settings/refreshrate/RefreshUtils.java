@@ -47,7 +47,7 @@ public final class RefreshUtils {
     private String mSaved;
     private RefreshPolicy mPolicy;
 
-    protected RefreshUtils(Context context) {
+    public RefreshUtils(Context context) {
         mPrefs = PreferenceManager.getDefaultSharedPreferences(context);
         mContext = context;
     }
@@ -68,7 +68,7 @@ public final class RefreshUtils {
         }
     }
 
-    protected void writePackage(String packageName, int mode) {
+    public void writePackage(String packageName, int mode) {
         RefreshPolicy profiles = policy();
         profiles.set(packageName, mode);
         mPrefs.edit().putString(REFRESH_CONTROL, profiles.encode()).apply();
@@ -79,7 +79,7 @@ public final class RefreshUtils {
         }
     }
 
-    protected int getStateForPackage(String packageName) {
+    public int getStateForPackage(String packageName) {
         return policy().state(packageName);
     }
 

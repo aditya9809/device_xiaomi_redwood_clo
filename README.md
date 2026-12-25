@@ -109,6 +109,28 @@ encryption, display, touch, calls and mobile data, Wi-Fi, Bluetooth, cameras,
 audio, charging, thermal protection and suspend on actual redwood hardware
 before considering a release.
 
+## Xiaomi Parts
+
+Open **Settings → System → Xiaomi Parts**. **Use app profiles** pauses
+thermal, touch and refresh overrides together while retaining saved choices.
+DC dimming, speaker cleaning and the manual refresh tile stay independent.
+Under **App profiles**, choose a launcher app, select its refresh cap and
+thermal profile, then save. Games and Performance open touch tuning when
+all three touch nodes are writable. Reset clears that app's touch preferences
+and returns it to balanced cooling and the system refresh policy.
+
+CPU, GPU, ZRAM, battery and thermal pages are read-only. While visible they
+sample every two seconds. The graph keeps up to two minutes in memory.
+Missing readings can indicate a kernel, HAL or SELinux access limitation.
+The display shortcut opens Android display settings. There are no forced
+clocks, touch sampling rates, swap changes or factory calibration writes.
+
+For device validation, build XiaomiParts in the initialized ROM tree with
+`m XiaomiParts`. Check a saved profile before and after pausing, locking,
+charging and enabling Battery Saver. Compare battery and temperature values
+with `adb shell dumpsys battery` and `adb shell dumpsys thermalservice`.
+Verify that leaving each live page stops sampling.
+
 ## Refresh rate and animation checks
 
 The XiaomiParts tile cycles from adaptive to the highest fixed rate, through

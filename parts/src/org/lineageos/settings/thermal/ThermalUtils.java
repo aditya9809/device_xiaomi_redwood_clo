@@ -46,7 +46,7 @@ public final class ThermalUtils {
     private String mSaved;
     private ThermalPolicy mPolicy;
 
-    protected ThermalUtils(Context context) {
+    public ThermalUtils(Context context) {
         mSharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
     }
 
@@ -64,12 +64,12 @@ public final class ThermalUtils {
         return mPolicy;
     }
 
-    protected void writePackage(String packageName, int mode) {
+    public void writePackage(String packageName, int mode) {
         String saved = policy().update(packageName, mode);
         mSharedPrefs.edit().putString(THERMAL_CONTROL, saved).apply();
     }
 
-    protected int getStateForPackage(String packageName) {
+    public int getStateForPackage(String packageName) {
         return policy().state(packageName);
     }
 
@@ -92,7 +92,7 @@ public final class ThermalUtils {
         return mAppliedScene != null;
     }
 
-    static boolean supportsTouchModes() {
+    public static boolean supportsTouchModes() {
         return FileUtils.isFileWritable(Constants.FILE_TOUCH_TOLERANCE)
                 && FileUtils.isFileWritable(Constants.FILE_TOUCH_UP_THRESHOLD)
                 && FileUtils.isFileWritable(Constants.FILE_TOUCH_EDGE_FILTER);
