@@ -7,7 +7,7 @@ printf 'Wi-Fi setting=%s Bluetooth setting=%s\n' \
     "$(settings get global wifi_on)" "$(settings get global bluetooth_on)"
 
 echo "Framework services"
-for name in wifi wifip2p wifiaware wifirtt bluetooth_manager connectivity \
+for name in netd wifi wifip2p wifiaware wifirtt bluetooth_manager connectivity \
         phone location sensorservice media.camera media.audio_flinger audio \
         fingerprint display SurfaceFlinger vibrator_manager usb nfc consumer_ir \
         battery thermalservice; do
@@ -41,3 +41,16 @@ for path in /sys/class/net/wlan0 /vendor/firmware/wlan/qca_cld/WCNSS_qcom_cfg.in
     if [ -e "$path" ]; then state=visible; else state=unavailable; fi
     printf '%s %s\n' "$path" "$state"
 done
+
+# Distinguish kernel support from Android actually bringing up networking.
+printf 'SELinux=%s\n' "$(getenforce)"
+for prop in init.svc.netd init.svc.bpfloader bpf.progs_loaded sys.boot_completed \
+        ro.boot.slot_suffix ro.virtual_ab.enabled init.svc.update_engine; do
+    value=$(getprop "$prop")
+    printf '%s=%s\n' "$prop" "${value:-unknown}"
+done
+if grep -q ' /sys/fs/bpf bpf ' /proc/mounts; then
+    echo "BPF filesystem mounted"
+else
+    echo "BPF mount unavailable"
+fi

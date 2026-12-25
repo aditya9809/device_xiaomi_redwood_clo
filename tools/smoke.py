@@ -30,7 +30,7 @@ def smoke(tools, work):
         p.rename(mods.parent / p.name)
     mods.rmdir()
     (root / "first_stage_ramdisk").mkdir()
-    shutil.copy(TOP / b["TARGET_RECOVERY_FSTAB"], root / "first_stage_ramdisk")
+    shutil.copy(TOP / b["TARGET_RECOVERY_FSTAB"], root / "first_stage_ramdisk/fstab.default")
     files = sorted(str(p.relative_to(root)) for p in root.rglob("*"))
     with (work / "cpio").open("wb") as stream:
         sp.run(["cpio", "-o", "--quiet", "-H", "newc", "--owner=0:0"], cwd=root,

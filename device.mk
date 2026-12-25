@@ -276,7 +276,12 @@ PRODUCT_COPY_FILES += \
 
 # Kernel
 PRODUCT_ENABLE_UFFD_GC := true
+# Release packages must pass the platform kernel compatibility check.
+ifeq ($(TARGET_BUILD_VARIANT),user)
+PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := true
+else
 PRODUCT_OTA_ENFORCE_VINTF_KERNEL_REQUIREMENTS := false
+endif
 PRODUCT_COPY_FILES += \
     device/xiaomi/redwood-kernel-7.3/Image:kernel
 

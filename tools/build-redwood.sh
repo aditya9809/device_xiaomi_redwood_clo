@@ -3,11 +3,16 @@
 # Run from the extracted source kit, with a dedicated build directory.
 set -euo pipefail
 kit=$(cd "$(dirname "$0")/.." && pwd)
-if [[ $# != 1 || ! -f "$kit/REVISION" ]]; then
-    echo "Usage: bash tools/build-redwood.sh /path/to/dedicated-build-dir (from source kit)" >&2
+if [[ $# -lt 1 || $# -gt 2 || ! -f "$kit/REVISION" ]]; then
+    echo "Usage: bash tools/build-redwood.sh /path/to/dedicated-build-dir [userdebug|user] (from source kit)" >&2
     exit 2
 fi
-for tool in repo git python3 make readelf; do
+variant=${2:-userdebug}
+case "$variant" in
+    userdebug|user) ;;
+    *) echo "Expected userdebug or user" >&2; exit 2 ;;
+esac
+for tool in repo git python3 make readelf fdtoverlay fdtget; do
     command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
 revision=$(cat "$kit/REVISION")
@@ -43,7 +48,8 @@ PYTHON
         return 1
     fi
     repo manifest -r -o "redwood-$stamp.xml"
-    ./rom-build.sh redwood -t userdebug
+    python3 -B "$device/tools/check_hardware.py"
+    ./rom-build.sh redwood -t "$variant"
 }
 exec > >(tee "redwood-$stamp.log") 2>&1
 build

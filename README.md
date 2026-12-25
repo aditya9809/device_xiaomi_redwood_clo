@@ -2,6 +2,25 @@ Copyright (C) 2026 Paranoid Android
 
 # POCO X5 Pro 5G / Redmi Note 12 Pro Speed (redwood)
 
+## V9.0 stability candidate
+
+V9.0 builds on V8 (74ab4a7). The launcher runs the kernel, hardware and
+vendor path checks before compilation. Host checks cover module dependency
+cycles, early UFS drivers, eBPF support, A/B coverage and slotted firmware.
+They cannot verify live netd BPF program loading or SELinux access.
+
+Recovery waits for the active slot modem partition. First-stage init owns
+WLAN module loading, so this device no longer grants the Wi-Fi HAL
+sys_module. Verify Wi-Fi restart, hotspot, mobile data, NFC where present
+and firmware mounts under enforcing SELinux. Collect the read-only
+hardware report after boot. Missing properties may be platform-specific.
+
+Use a dedicated build directory for each build variant. The default is
+userdebug for bring-up. Pass user as the second argument to the launcher
+to require the release VINTF kernel compatibility check. If the Android 17
+matrix rejects this kernel, resolve the mismatch before distribution.
+A passing userdebug build cannot establish release compatibility.
+
 ## V8 experimental kernel migration
 
 Based on V7 (b432e26). This branch pairs Android 17 userspace with Suvkernel
@@ -266,17 +285,17 @@ same firmware and build variant before release.
 - Compare app installs and camera saves with the default F2FS fsync behavior.
   The previous no-barrier optimization is removed for write durability.
 
-## V8 build candidate
+## V9.0 build candidate
 
-The downloadable V8 source kit contains the device files and a REVISION file. Extract
+The downloadable V9.0 source kit contains the device files and a REVISION file. Extract
 it outside a fresh build directory on a Linux Android build host with repo,
-Git, Python 3, Make, binutils and device-tree-compiler. Budget roughly 500 GB
+Git, Python 3.9+, Make, binutils and device-tree-compiler. Budget roughly 500 GB
 free and 64 GB RAM. From the extracted kit run
 
-    bash tools/build-redwood.sh "$HOME/android/redwood-v8"
+    bash tools/build-redwood.sh "$HOME/android/redwood-v9"
 
 The launcher uses the exact device commit from the kit, pulls the remaining
-projects over the network and runs the Calcite userdebug builder. It records
+projects over the network and runs the Calcite builder. It records
 a dated log and a resolved manifest before the builder runs. Upstream branches
 can move and the patch project can modify synced files. Use the same directory
 to resume a failed sync. Keep personal edits outside this build directory.
