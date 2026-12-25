@@ -27,29 +27,80 @@
 # ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #
 
-#
-# Make modem config folder and copy firmware config to that folder for RIL
-#
-if [ -f /data/vendor/modem_config/ver_info.txt ]; then
-    prev_version_info=`cat /data/vendor/modem_config/ver_info.txt`
-else
-    prev_version_info=""
-fi
+# Keep cached profiles when firmware is temporarily unavailable.
+cache=/data/vendor/modem_config
+source_dir=/vendor/firmware_mnt/image/modem_pr
+version=/vendor/firmware_mnt/verinfo/ver_info.txt
 
-cur_version_info=`cat /vendor/firmware_mnt/verinfo/ver_info.txt`
-if [ ! -f /vendor/firmware_mnt/verinfo/ver_info.txt -o "$prev_version_info" != "$cur_version_info" ]; then
-    # add W for group recursively before delete
-    chmod g+w -R /data/vendor/modem_config/*
-    rm -rf /data/vendor/modem_config/*
-    # preserve the read only mode for all subdir and files
-    cp --preserve=m -dr /vendor/firmware_mnt/image/modem_pr/mcfg/configs/* /data/vendor/modem_config
-    cp --preserve=m -d /vendor/firmware_mnt/verinfo/ver_info.txt /data/vendor/modem_config/
-    cp --preserve=m -d /vendor/firmware_mnt/image/modem_pr/mbn_ota.txt /data/vendor/modem_config/
-    # the group must be root, otherwise this script could not add "W" for group recursively
-    chown -hR radio.root /data/vendor/modem_config/*
+stage="$cache/.incoming"
+backup="$cache/.previous"
+
+discard_tree() {
+    [ -d "$1" ] || return 0
+    chmod -R g+w "$1" && rm -rf "$1"
+}
+
+# Before publication, any entries not yet moved still belong to the old
+# version. After publication starts, move new entries aside before restoring.
+recover_profiles() {
+    [ -d "$backup" ] || return 0
+    if [ -d "$backup/.publishing" ]; then
+        for entry in "$cache"/*; do
+            [ -e "$entry" ] || continue
+            mv "$entry" "$stage/" || return 1
+        done
+        rmdir "$backup/.publishing" || return 1
+    fi
+    for entry in "$backup"/*; do
+        [ -e "$entry" ] || continue
+        mv "$entry" "$cache/" || return 1
+    done
+    rmdir "$backup"
+}
+
+refresh_profiles() {
+    recover_profiles || return 1
+    discard_tree "$stage" || return 1
+    [ -s "$version" ] || return 1
+    current=$(cat "$version") || return 1
+    [ -n "$current" ] || return 1
+    if [ -s "$cache/ver_info.txt" ] && [ -f "$cache/mbn_ota.txt" ] &&
+            [ "$current" = "$(cat "$cache/ver_info.txt")" ]; then
+        return 0
+    fi
+
+    set -- "$source_dir"/mcfg/configs/*
+    [ -e "$1" ] && [ -r "$source_dir/mbn_ota.txt" ] || return 1
+
+    # Stage before replacing profiles. A full /data or failed firmware
+    # read must not remove the working copy. Hidden staging is excluded by *.
+    mkdir -m 0700 "$stage" || return 1
+    cp --preserve=m -dr "$@" "$stage/" || return 1
+    cp --preserve=m -d "$source_dir/mbn_ota.txt" "$version" "$stage/" || return 1
+    chown -hR radio.root "$stage"/* || return 1
+
+    mkdir -m 0700 "$backup" || return 1
+    for entry in "$cache"/*; do
+        [ -e "$entry" ] || continue
+        mv "$entry" "$backup/" || return 1
+    done
+    mkdir "$backup/.publishing" || return 1
+    for entry in "$stage"/*; do
+        [ "$entry" = "$stage/ver_info.txt" ] && continue
+        mv "$entry" "$cache/" || return 1
+    done
+    mv "$stage/ver_info.txt" "$cache/" || return 1
+    # Renaming the backup commits the replacement. Never restore from
+    # a partially deleted backup after an interrupted cleanup.
+    mv "$backup" "$cache/.retired" || return 1
+    discard_tree "$cache/.retired"
+    rmdir "$stage"
+}
+
+# QCRIL waits for this end-of-attempt signal even on a cache hit.
+if ! discard_tree "$cache/.retired" || ! refresh_profiles; then
+    echo "redwood: modem profile refresh incomplete" >&2
+    recover_profiles || echo "redwood: modem profile recovery pending" >&2
 fi
-chmod g-w /data/vendor/modem_config
+chmod g-w "$cache"
 setprop ro.vendor.ril.mbn_copy_completed 1
-
-# Clear packages_cache to avoid systemapp have mismatch strings id
-rm -rf /data/system/package_cache

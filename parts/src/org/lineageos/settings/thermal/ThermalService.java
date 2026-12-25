@@ -39,22 +39,30 @@ public class ThermalService extends Service {
     private ThermalUtils mUtils;
     private boolean mOnBattery;
     private boolean mThermalClear;
+    private boolean mListening;
     private volatile boolean mStopped;
+    // Task callbacks arrive over Binder. Only the worker changes this gate.
+    private volatile boolean mTrackTasks;
     private int mRetries;
     private final Runnable mRetry = this::scheduleUpdate;
 
     private final Runnable mUpdate = () -> {
         if (mStopped) return;
         String pkg = null;
-        if (ThermalPolicy.allowProfiles(mPower.isInteractive(), mOnBattery,
-                mPower.isPowerSaveMode(), mThermalClear)) {
+        boolean track = ThermalPolicy.allowProfiles(mPower.isInteractive(), mOnBattery,
+                mPower.isPowerSaveMode(), mThermalClear);
+        if (track != mTrackTasks) {
+            mTrackTasks = track;
+            mRetries = 0;
+        }
+        if (track) {
             try {
                 ActivityTaskManager.RootTaskInfo task =
                         ActivityTaskManager.getService().getFocusedRootTaskInfo();
                 if (task != null && task.topActivity != null) {
                     pkg = task.topActivity.getPackageName();
                 }
-            } catch (RemoteException e) {
+            } catch (RemoteException | SecurityException e) {
                 Log.w(TAG, "Cannot identify foreground app, restoring normal cooling", e);
             }
         }
@@ -76,7 +84,7 @@ public class ThermalService extends Service {
     private final TaskStackListener mTasks = new TaskStackListener() {
         @Override
         public void onTaskStackChanged() {
-            scheduleUpdate();
+            if (mTrackTasks) scheduleUpdate();
         }
     };
 
@@ -107,7 +115,12 @@ public class ThermalService extends Service {
         mUtils = new ThermalUtils(this);
         mPower = getSystemService(PowerManager.class);
         // All policy changes and sysfs writes are serialized on the same worker.
-        mPower.addThermalStatusListener(mWorker::post, mThermals);
+        try {
+            mPower.addThermalStatusListener(mWorker::post, mThermals);
+            mListening = true;
+        } catch (IllegalStateException | SecurityException e) {
+            Log.w(TAG, "Thermal status unavailable, keeping normal cooling", e);
+        }
         IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
@@ -115,7 +128,7 @@ public class ThermalService extends Service {
         registerReceiver(mReceiver, filter, null, mWorker, Context.RECEIVER_NOT_EXPORTED);
         try {
             ActivityTaskManager.getService().registerTaskStackListener(mTasks);
-        } catch (RemoteException e) {
+        } catch (RemoteException | SecurityException e) {
             Log.w(TAG, "Cannot register task listener", e);
         }
         scheduleUpdate();
@@ -125,10 +138,16 @@ public class ThermalService extends Service {
     public void onDestroy() {
         mStopped = true;
         unregisterReceiver(mReceiver);
-        mPower.removeThermalStatusListener(mThermals);
+        if (mListening) {
+            try {
+                mPower.removeThermalStatusListener(mThermals);
+            } catch (IllegalStateException | SecurityException e) {
+                Log.w(TAG, "Could not unregister thermal listener", e);
+            }
+        }
         try {
             ActivityTaskManager.getService().unregisterTaskStackListener(mTasks);
-        } catch (RemoteException e) {
+        } catch (RemoteException | SecurityException e) {
             Log.w(TAG, "Cannot unregister task listener", e);
         }
         mWorker.removeCallbacksAndMessages(null);

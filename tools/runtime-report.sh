@@ -42,3 +42,20 @@ for node in /sys/class/qcom-battery/smart_batt /sys/class/qcom-battery/input_sus
         /sys/class/thermal/thermal_message/sconfig; do
     show "$node"
 done
+
+# Boot, storage power management, suspend and radio readiness.
+for prop in ro.build.type ro.boot.slot_suffix ro.boot.verifiedbootstate \
+        ro.boot.veritymode ro.adb.secure ro.vendor.ril.mbn_copy_completed \
+        init.svc.qcom-sh init.svc.vendor.health-default init.svc.vendor.batterysecret; do
+    printf '%s=%s\n' "$prop" "$(getprop "$prop")"
+done
+for node in /sys/power/suspend_stats/success /sys/power/suspend_stats/fail \
+        /sys/power/suspend_stats/last_failed_dev /proc/pressure/io \
+        /sys/bus/platform/devices/1d84000.ufshc/clkgate_enable \
+        /sys/bus/platform/devices/1d84000.ufshc/clkscale_enable \
+        /sys/bus/platform/devices/1d84000.ufshc/auto_hibern8; do
+    show "$node"
+done
+for key in min_refresh_rate peak_refresh_rate; do
+    printf '%s=%s\n' "$key" "$(settings --user current get system "$key")"
+done

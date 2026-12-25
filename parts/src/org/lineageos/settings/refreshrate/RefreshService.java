@@ -41,18 +41,20 @@ public class RefreshService extends Service {
     private IActivityTaskManager mTasks;
     private String mPreviousApp;
     private volatile boolean mStopped;
+    private volatile boolean mTrackTasks;
 
     private final Runnable mUpdate = () -> {
         if (mStopped) return;
         String pkg = null;
         PowerManager power = getSystemService(PowerManager.class);
-        if (power.isInteractive() && !power.isPowerSaveMode()) {
+        mTrackTasks = power.isInteractive() && !power.isPowerSaveMode();
+        if (mTrackTasks) {
             try {
                 RootTaskInfo info = mTasks.getFocusedRootTaskInfo();
                 if (info != null && info.topActivity != null) {
                     pkg = info.topActivity.getPackageName();
                 }
-            } catch (RemoteException e) {
+            } catch (RemoteException | SecurityException e) {
                 Log.w(TAG, "Could not read foreground task", e);
             }
         }
@@ -72,7 +74,7 @@ public class RefreshService extends Service {
     private final TaskStackListener mTaskListener = new TaskStackListener() {
         @Override
         public void onTaskStackChanged() {
-            scheduleUpdate();
+            if (mTrackTasks) scheduleUpdate();
         }
     };
 
@@ -96,7 +98,7 @@ public class RefreshService extends Service {
         registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         try {
             mTasks.registerTaskStackListener(mTaskListener);
-        } catch (RemoteException e) {
+        } catch (RemoteException | SecurityException e) {
             Log.w(TAG, "Could not register task listener", e);
         }
     }
@@ -107,7 +109,7 @@ public class RefreshService extends Service {
         unregisterReceiver(mReceiver);
         try {
             mTasks.unregisterTaskStackListener(mTaskListener);
-        } catch (RemoteException e) {
+        } catch (RemoteException | SecurityException e) {
             Log.w(TAG, "Could not unregister task listener", e);
         }
         mWorker.removeCallbacksAndMessages(null);

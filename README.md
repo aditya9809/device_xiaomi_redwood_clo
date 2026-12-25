@@ -251,3 +251,27 @@ same firmware and build variant before release.
   requests a host crash on firmware timeout. Actual recovery depends on the driver.
 - Compare app installs and camera saves with the default F2FS fsync behavior.
   The previous no-barrier optimization is removed for write durability.
+
+## V7 build candidate
+
+The V7 source kit contains the device files and a REVISION file. Extract
+it outside a fresh build directory on a Linux Android build host with repo,
+Git, Python 3, Make, binutils and device-tree-compiler. Budget roughly 500 GB
+free and 64 GB RAM. From the extracted kit run
+
+    bash tools/build-redwood.sh "$HOME/android/redwood-v7"
+
+The launcher uses the exact device commit from the kit, pulls the remaining
+projects over the network and runs the Calcite userdebug builder. It records
+a dated log and a resolved manifest before the builder runs. Upstream branches
+can move and the patch project can modify synced files. Use the same directory
+to resume a failed sync. Keep personal edits outside this build directory.
+
+V7 leaves Android in charge of package cache invalidation. Check Settings
+labels after an upgrade. The modem script stages firmware profiles under
+/data/vendor/modem_config and recovers interrupted swaps on the next run.
+The radio completion property indicates that the attempt ended, not that
+registration succeeded. Confirm SELinux access to rename files and directories,
+check both SIM slots, IMS calls and mobile data after clean boot and OTA.
+Compare runtime reports before and after screen-off idle and Battery Saver.
+A build and on-device validation remain required.
