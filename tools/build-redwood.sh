@@ -49,7 +49,7 @@ PYTHON
     fi
     repo manifest -r -o "redwood-$stamp.xml"
     python3 -B "$device/tools/check_hardware.py"
-    ./rom-build.sh redwood -t "$variant"
+    bash "$device/tools/build-with-motion.sh" -t "$variant"
 }
 exec > >(tee "redwood-$stamp.log") 2>&1
 build

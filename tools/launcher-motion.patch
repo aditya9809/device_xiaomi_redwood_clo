@@ -1,0 +1,79 @@
+diff --git a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
+index 4fe7c2c..cad5dae 100644
+--- a/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
++++ b/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java
+@@ -204,5 +204,5 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+     public static final int STATUS_BAR_TRANSITION_PRE_DELAY = 96;
+
+-    public static final long APP_LAUNCH_DURATION = 500;
++    public static final long APP_LAUNCH_DURATION = 433;
+
+     private static final long APP_LAUNCH_ALPHA_DURATION = 50;
+@@ -220,5 +220,5 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+     public static final int RECENTS_LAUNCH_DURATION = 336;
+     private static final int LAUNCHER_RESUME_START_DELAY = 100;
+-    private static final int CLOSING_TRANSITION_DURATION_MS = 250;
++    private static final int CLOSING_TRANSITION_DURATION_MS = 217;
+     public static final int SPLIT_LAUNCH_DURATION = 370;
+     public static final int SPLIT_DIVIDER_ANIM_DURATION = 100;
+@@ -367,6 +367,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+         mLatencyTracker = LatencyTracker.getInstance(launcher);
+
+-        mMaxBlurRadius = res.getDimensionPixelSize(
+-                R.dimen.max_depth_blur_radius_enhanced);
++        // Reduce the launch scrim cost without changing workspace or system blur.
++        mMaxBlurRadius = Math.round(.8f * res.getDimensionPixelSize(
++                R.dimen.max_depth_blur_radius_enhanced));
+         mIsAppLaunchBlurEnabled = appLaunchBlur() && res.getBoolean(
+                 com.android.internal.R.bool.config_enableAppLaunchBlur);
+@@ -888,4 +889,5 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+                 true /* isOpening */);
+         Rect crop = new Rect();
++        final Rect[] closingCrops = new Rect[appSurfaces.length];
+         Matrix matrix = new Matrix();
+
+@@ -1110,5 +1112,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+                             tmpPos.set(surface.position.x, surface.position.y);
+                         }
+-                        final Rect crop = new Rect(surface.screenSpaceBounds);
++                        Rect crop = closingCrops[i];
++                        if (crop == null) closingCrops[i] = crop = new Rect();
++                        crop.set(surface.screenSpaceBounds);
+                         crop.offsetTo(0, 0);
+
+@@ -1857,4 +1861,5 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+         Point tmpPos = new Point();
+         Rect tmpRect = new Rect();
++        final Rect[] targetCrops = new Rect[appTargets.length];
+         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0, 1);
+         int duration = CLOSING_TRANSITION_DURATION_MS;
+@@ -1887,5 +1892,7 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
+                     }
+
+-                    final Rect crop = new Rect(target.localBounds);
++                    Rect crop = targetCrops[i];
++                    if (crop == null) targetCrops[i] = crop = new Rect();
++                    crop.set(target.localBounds != null ? target.localBounds : target.screenSpaceBounds);
+                     crop.offsetTo(0, 0);
+                     if (target.mode == MODE_CLOSING) {
+diff --git a/res/values/config.xml b/res/values/config.xml
+index e2b2c99..e204ef7 100644
+--- a/res/values/config.xml
++++ b/res/values/config.xml
+@@ -87,5 +87,5 @@
+     <item name="swipe_up_rect_scale_stiffness" type="dimen" format="float">200</item>
+     <item name="swipe_up_rect_scale_damping_ratio_v2" type="dimen" format="float">0.99</item>
+-    <item name="swipe_up_rect_scale_stiffness_v2" type="dimen" format="float">500</item>
++    <item name="swipe_up_rect_scale_stiffness_v2" type="dimen" format="float">600</item>
+
+     <item name="swipe_up_rect_xy_fling_friction" type="dimen" format="float">1.5</item>
+@@ -94,7 +94,7 @@
+
+     <item name="swipe_up_rect_x_damping_ratio" type="dimen" format="float">0.965</item>
+-    <item name="swipe_up_rect_x_stiffness" type="dimen" format="float">450</item>
++    <item name="swipe_up_rect_x_stiffness" type="dimen" format="float">540</item>
+     <item name="swipe_up_rect_y_damping_ratio" type="dimen" format="float">0.95</item>
+-    <item name="swipe_up_rect_y_stiffness" type="dimen" format="float">400</item>
++    <item name="swipe_up_rect_y_stiffness" type="dimen" format="float">480</item>
+
+     <!-- Taskbar -->
