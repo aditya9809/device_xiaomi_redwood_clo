@@ -43,7 +43,7 @@ PYTHON
         return 1
     fi
     repo manifest -r -o "redwood-$stamp.xml"
-    ./rom-build.sh redwood -t userdebug
+    bash "$device/tools/build-with-motion.sh" -t userdebug
 }
 exec > >(tee "redwood-$stamp.log") 2>&1
 build

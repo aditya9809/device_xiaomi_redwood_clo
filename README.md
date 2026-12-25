@@ -45,8 +45,27 @@ For either setup, run from the ROM root.
 ```sh
 repo sync -c --no-tags -j4
 python3 device/xiaomi/redwood/tools/check.py
-./rom-build.sh redwood -t userdebug
+bash device/xiaomi/redwood/tools/build-with-motion.sh -t userdebug
 ```
+
+### Launcher motion
+
+The wrapper applies `tools/launcher-motion.patch` to AOSPA Launcher3 for the
+build and reverses its own patch on exit. Use one build at a time per checkout.
+If upstream code no longer matches, review the patch before building.
+For stock timing or a baseline comparison, run `./rom-build.sh redwood -t userdebug`
+with unmodified Launcher3. Syncing just the device tree cannot change Quickstep.
+
+Based on Calcite Launcher3 revision `8120c82554ad532937dc0fddd5cb251b8bf45f46`,
+the patch changes icon/widget launch from 500 to 433 ms and fallback close
+from 250 to 217 ms. Swipe home uses 20% higher spring stiffness with unchanged
+damping ratios. Launch blur radius is reduced by 20% when enabled. Window
+crop rectangles are reused per target. System animation scales stay unchanged.
+
+Compare both builds using Perfetto FrameTimeline at 60 and 120 Hz. Test warm
+and cold launches, swipe home, three-button home, rapid reversals and landscape.
+Check for missed frames, clipping, navigation-bar flashes and icon alignment.
+Animation duration does not measure app startup time.
 
 Check for failed patch applications in the build log. Use your own private keys
 for release signing. The original 6.12 OTA feed has been removed.
