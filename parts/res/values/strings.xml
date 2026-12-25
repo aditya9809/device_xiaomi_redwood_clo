@@ -16,6 +16,13 @@
      limitations under the License.
 -->
 <resources>
+    <string name="xiaomi_parts_title">Xiaomi Parts</string>
+    <string name="xiaomi_parts_summary">Display, app profiles and speaker cleaning</string>
+    <string name="xiaomi_parts_profiles">App profiles</string>
+    <string name="xiaomi_parts_display">Display</string>
+    <string name="xiaomi_parts_audio">Audio</string>
+    <string name="xiaomi_parts_thermal_summary">Choose a cooling profile for each app</string>
+    <string name="xiaomi_parts_dc_unavailable">DC dimming is unavailable on this device</string>
 
     <!-- Clear Speaker -->
     <string name="clear_speaker_title">Clear speaker</string>

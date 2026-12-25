@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.lineageos.settings"
-    android:versionCode="4"
-    android:versionName="4.0"
+    android:versionCode="5"
+    android:versionName="5.0"
     android:sharedUserId="android.uid.system">
 
     <uses-permission android:name="android.permission.CONFIGURE_DISPLAY_COLOR_MODE" />
@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.GET_TASKS" />
 
     <application
-        android:label="@string/device_settings_app_name"
+        android:label="@string/xiaomi_parts_title"
         android:persistent="true"
         android:directBootAware="true">
         <!-- TODO after package rename in U:
@@ -28,6 +28,24 @@
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <activity
+            android:name=".XiaomiPartsActivity"
+            android:label="@string/xiaomi_parts_title"
+            android:exported="true"
+            android:directBootAware="false"
+            android:theme="@style/Theme.SubSettingsBase">
+            <intent-filter>
+                <action android:name="com.android.settings.action.IA_SETTINGS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="com.android.settings.category"
+                       android:value="com.android.settings.category.ia.system" />
+            <meta-data android:name="com.android.settings.summary"
+                       android:resource="@string/xiaomi_parts_summary" />
+            <meta-data android:name="com.android.settings.keyhint"
+                       android:value="redwood_xiaomi_parts" />
+        </activity>
 
         <activity
             android:name=".refreshrate.RefreshActivity"
@@ -79,7 +97,7 @@
 
         <activity
             android:name=".TileEntryActivity"
-            android:label="@string/device_settings_app_name"
+            android:label="@string/xiaomi_parts_title"
             android:exported="true"
             android:theme="@style/Theme.SubSettingsBase">
             <intent-filter>

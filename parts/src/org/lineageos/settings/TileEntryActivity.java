@@ -25,23 +25,25 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import org.lineageos.settings.dcdimming.DcDimmingActivity;
+import org.lineageos.settings.dcdimming.DcDimmingTileService;
 import org.lineageos.settings.refreshrate.RefreshActivity;
+import org.lineageos.settings.refreshrate.RefreshTileService;
 
 public class TileEntryActivity extends Activity {
     private static final String TAG = "TileEntryActivity";
-    private static final String REFRESH_TILE = "org.lineageos.settings.refreshrate.RefreshTileService";
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        ComponentName sourceClass = getIntent().getParcelableExtra(Intent.EXTRA_COMPONENT_NAME);
-        switch (sourceClass.getClassName()) {
-            case REFRESH_TILE:
-                openActivitySafely(new Intent(this, RefreshActivity.class));
-                break;    
-            default:
-                finish();
-                break;
+        ComponentName source = getIntent().getParcelableExtra(
+                Intent.EXTRA_COMPONENT_NAME, ComponentName.class);
+        if (new ComponentName(this, RefreshTileService.class).equals(source)) {
+            openActivitySafely(new Intent(this, RefreshActivity.class));
+        } else if (new ComponentName(this, DcDimmingTileService.class).equals(source)) {
+            openActivitySafely(new Intent(this, DcDimmingActivity.class));
+        } else {
+            openActivitySafely(new Intent(this, XiaomiPartsActivity.class));
         }
     }
 

@@ -2,6 +2,13 @@ Copyright (C) 2026 Paranoid Android
 
 # POCO X5 Pro 5G / Redmi Note 12 Pro Speed (redwood)
 
+## Xiaomi Parts
+
+Open **Settings → System → Xiaomi Parts** for per-app refresh rates,
+DC dimming, optimization profiles and speaker cleaning. DC dimming requires
+a readable and writable panel control. Long-press the refresh rate or DC
+dimming Quick Settings tile to open its settings directly.
+
 ## V9.0 stability candidate
 
 V9.0 builds on V8 (74ab4a7). The launcher runs the kernel, hardware and
