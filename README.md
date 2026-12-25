@@ -111,13 +111,19 @@ before considering a release.
 
 ## Xiaomi Parts
 
-Open **Settings → System → Xiaomi Parts**. **Use app profiles** pauses
+Open **Settings → System → Xiaomi Parts**. The **App profiles** switch pauses
 thermal, touch and refresh overrides together while retaining saved choices.
 DC dimming, speaker cleaning and the manual refresh tile stay independent.
-Under **App profiles**, choose a launcher app, select its refresh cap and
+Under **Manage profiles**, choose a launcher app, select its refresh cap and
 thermal profile, then save. Games and Performance open touch tuning when
 all three touch nodes are writable. Reset clears that app's touch preferences
 and returns it to balanced cooling and the system refresh policy.
+
+Tap a swatch under **Accent colour** to choose Sage (default), Terracotta,
+Honey, Dusty rose, Orchid or Wallpaper. The last swatch follows Android's
+wallpaper accent and uses Sage for blue tones. Your selection persists
+across restarts and adapts to light and dark mode. Native dialogs and
+linked system pages retain Android's theme.
 
 CPU, GPU, ZRAM, battery and thermal pages are read-only. While visible they
 sample every two seconds. The graph keeps up to two minutes in memory.

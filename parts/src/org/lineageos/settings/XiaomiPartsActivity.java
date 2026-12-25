@@ -2,7 +2,6 @@
 package org.lineageos.settings;
 
 import android.content.Intent;
-import android.content.res.Configuration;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.content.res.ColorStateList;
@@ -45,8 +44,9 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
     private Page page = Page.HOME;
     private LinearLayout body;
     private int card, primary, secondary, accent;
-    private static final int BLUE = 0xff7297ed;
-    private static final int INK = 0xff062452;
+    private PartsPalette palette;
+    private int background, companion, ripple;
+    private TextView profileState;
     private ScheduledExecutorService worker;
     private final ArrayList<String> labelsShown = new ArrayList<>();
     private final ArrayList<TextView> values = new ArrayList<>();
@@ -60,14 +60,18 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         int index = getIntent().getIntExtra("page", 0);
         if (index >= 0 && index < Page.values().length) page = Page.values()[index];
         setTitle(page.title);
-        boolean dark = (getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        card = dark ? 0xff141417 : 0xffeef1fa;
-        primary = dark ? 0xffe6e5ee : 0xff181c25;
-        secondary = dark ? 0xffadadb7 : 0xff525866;
-        accent = dark ? 0xff90afff : 0xff2855ae;
+        boolean dark = PartsPalette.night(this);
+        palette = PartsPalette.current(this);
+        accent = palette.color(this);
+        companion = (android.graphics.Color.red(accent) > android.graphics.Color.green(accent)
+                ? PartsPalette.SAGE : PartsPalette.CLAY).color(this);
+        background = dark ? 0xff131412 : 0xfff7f5ef;
+        card = dark ? 0xff21221f : 0xfffffefa;
+        primary = dark ? 0xfff5f1e9 : 0xff25261f;
+        secondary = dark ? 0xffc6c4bb : 0xff57594f;
+        ripple = (accent & 0xffffff) | 0x30000000;
         NestedScrollView scroll = new NestedScrollView(this);
-        scroll.setBackgroundColor(dark ? 0xff000000 : 0xffffffff);
+        scroll.setBackgroundColor(background);
         body = column();
         body.setPadding(dp(16), dp(12), dp(16), dp(40));
         scroll.addView(body);
@@ -104,7 +108,8 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
     }
 
     private void section(String title) {
-        TextView v = text(title, 15, accent);
+        TextView v = text(title, 22, primary);
+        v.setTypeface(android.graphics.Typeface.create("serif", 0));
         v.setAccessibilityHeading(true);
         v.setPadding(dp(8), dp(24), 0, dp(10));
         body.addView(v);
@@ -116,15 +121,14 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(16), dp(12), dp(16), dp(12));
         row.setMinimumHeight(dp(72));
-        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x337297ed),
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),
                 shape(card, first, last), null));
         if (icon != 0) {
             ImageView image = new ImageView(this);
             image.setImageResource(icon);
-            image.setColorFilter(INK);
-            image.setBackground(shape(BLUE, true, true));
-            image.setPadding(dp(10), dp(10), dp(10), dp(10));
-            row.addView(image, dp(40), dp(40));
+            image.setColorFilter(accent);
+            image.setPadding(dp(2), dp(2), dp(2), dp(2));
+            row.addView(image, dp(28), dp(28));
         }
         LinearLayout labels = column();
         labels.setPadding(icon == 0 ? 0 : dp(14), 0, dp(8), 0);
@@ -151,30 +155,115 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
                 .putExtra("page", target.ordinal()));
     }
 
+    private void appearance() {
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setPadding(dp(4), dp(22), dp(4), dp(8));
+        heading.addView(text("Accent colour", 16, primary), new LinearLayout.LayoutParams(0, -2, 1));
+        String label = palette.label;
+        if (palette == PartsPalette.SYSTEM && accent == PartsPalette.SAGE.color(this)) {
+            label += " · Sage";
+        }
+        heading.addView(text(label, 14, accent));
+        body.addView(heading);
+        android.widget.HorizontalScrollView rail = new android.widget.HorizontalScrollView(this);
+        rail.setHorizontalScrollBarEnabled(false);
+        rail.setFillViewport(true);
+        LinearLayout swatches = new LinearLayout(this);
+        swatches.setGravity(Gravity.CENTER);
+        rail.addView(swatches);
+        for (PartsPalette option : PartsPalette.values()) {
+            int tint = option.color(this);
+            boolean selected = option == palette;
+            TextView swatch = text(selected ? "✓" : "", 18, background);
+            swatch.setGravity(Gravity.CENTER);
+            swatch.setSelected(selected);
+            String hint = option == PartsPalette.SYSTEM
+                    ? "Wallpaper colour, with Sage for blue accents" : option.label;
+            swatch.setContentDescription(hint);
+            swatch.setTooltipText(hint);
+            swatch.setFocusable(true);
+            GradientDrawable dot = shape(tint, true, true);
+            dot.setShape(GradientDrawable.OVAL);
+            if (option == PartsPalette.SYSTEM) {
+                dot.setColors(new int[]{tint, companion});
+                dot.setOrientation(GradientDrawable.Orientation.TL_BR);
+            }
+            if (selected) dot.setStroke(dp(2), primary);
+            swatch.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40888888),
+                    new android.graphics.drawable.InsetDrawable(dot, dp(6)), null));
+            swatch.setOnClickListener(v -> {
+                if (!selected) {
+                    option.select(this);
+                    recreate();
+                }
+            });
+            swatches.addView(swatch, dp(48), dp(48));
+        }
+        body.addView(rail);
+    }
+
+    private void hardwareTile(LinearLayout strip, Page target, String name, int icon, int tint) {
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.CENTER);
+        tile.setMinimumHeight(dp(100));
+        tile.setPadding(dp(4), dp(12), dp(4), dp(12));
+        tile.setBackground(new RippleDrawable(ColorStateList.valueOf(ripple),
+                shape(PartsPalette.blend(card, tint, .11f), true, true), null));
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(icon);
+        glyph.setColorFilter(tint);
+        tile.addView(glyph, dp(26), dp(26));
+        TextView title = text(name, 15, primary);
+        title.setPadding(0, dp(10), 0, 0);
+        tile.addView(title);
+        tile.setContentDescription(target.title);
+        tile.setFocusable(true);
+        tile.setOnClickListener(v -> open(target).run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
+        params.setMargins(dp(3), 0, dp(3), 0);
+        strip.addView(tile, params);
+    }
+
     private void dashboard() {
         profiles = new AppProfiles(this);
+        LinearLayout hero = column();
+        hero.setPadding(dp(22), dp(20), dp(22), dp(20));
+        hero.setBackground(wash());
+        TextView device = text("REDWOOD   /   " + Build.MODEL, 12, primary);
+        device.setLetterSpacing(.09f);
+        hero.addView(device);
         master = new Switch(this);
-        master.setTextColor(INK);
-        master.setTextSize(17);
-        master.setPadding(dp(20), dp(16), dp(20), dp(16));
-        master.setMinimumHeight(dp(84));
-        master.setBackground(shape(BLUE, true, true));
+        master.setTextColor(primary);
+        master.setTypeface(android.graphics.Typeface.create("serif", 0));
+        master.setTextSize(26);
+        master.setMinimumHeight(dp(56));
+        master.setText("App profiles");
+        master.setThumbTintList(ColorStateList.valueOf(card));
+        master.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{accent, secondary}));
         master.setOnCheckedChangeListener((button, checked) -> {
             if (ProfileSwitch.enabled(this) != checked) ProfileSwitch.set(this, checked);
             describeSwitch();
         });
-        body.addView(master);
+        hero.addView(master);
+        profileState = text("", 14, primary);
+        hero.addView(profileState);
+        body.addView(hero);
+        appearance();
+        section("Hardware");
+        LinearLayout strip = new LinearLayout(this);
+        hardwareTile(strip, Page.CPU, "CPU", R.drawable.parts_cpu, accent);
+        hardwareTile(strip, Page.GPU, "GPU", R.drawable.parts_gpu, companion);
+        hardwareTile(strip, Page.RAM, "ZRAM", R.drawable.parts_ram, accent);
+        body.addView(strip, -1, -2);
+
         section("Performance");
-        row(R.drawable.ic_thermal_benchmark, Page.CPU.title, "Core groups, clocks and governors",
-                true, false, open(Page.CPU));
-        row(R.drawable.ic_thermal_gaming, "Thermal management", getString(R.string.thermal_summary),
-                false, false, () -> startActivity(new Intent(this, ThermalSettingsActivity.class)));
-        row(android.R.drawable.ic_menu_gallery, Page.GPU.title, "Graphics frequency and policy",
-                false, false, open(Page.GPU));
-        row(R.drawable.ic_touch, "App profiles", "Refresh rate, cooling and supported touch controls",
-                false, false, profiles::choose);
-        row(android.R.drawable.ic_menu_save, Page.RAM.title, "Capacity, compression and swappiness",
-                false, true, open(Page.RAM));
+        row(R.drawable.parts_profiles, "Manage profiles", "Refresh rate, cooling and touch by app",
+                true, false, profiles::choose);
+        row(R.drawable.parts_heat, "Thermal management", getString(R.string.thermal_summary),
+                false, true, () -> startActivity(new Intent(this, ThermalSettingsActivity.class)));
+
 
         section("Display");
         row(R.drawable.ic_refresh_tile, getString(R.string.refresh_title),
@@ -185,36 +274,41 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
                 getString(supported ? R.string.dc_dimming_summary : R.string.xiaomi_parts_dc_unavailable),
                 false, false, supported ? () -> startActivity(new Intent(this, DcDimmingActivity.class)) : null);
         android.view.Display.Mode mode = getDisplay().getMode();
-        row(android.R.drawable.ic_menu_view, "Display settings",
+        row(R.drawable.parts_screen, "Display settings",
                 mode.getPhysicalWidth() + " × " + mode.getPhysicalHeight() + " • System options",
                 false, true, () -> startActivity(new Intent(Settings.ACTION_DISPLAY_SETTINGS)));
 
         section("Device status");
-        row(android.R.drawable.ic_lock_idle_charging, Page.BATTERY.title, "Charge, voltage and health",
+        row(R.drawable.parts_battery, Page.BATTERY.title, "Charge, voltage and health",
                 true, false, open(Page.BATTERY));
-        row(android.R.drawable.ic_menu_recent_history, Page.TEMP.title, "Thermal status and live history",
+        row(R.drawable.parts_heat, Page.TEMP.title, "Thermal status and live history",
                 false, true, open(Page.TEMP));
         section("Maintenance");
-        row(android.R.drawable.ic_lock_silent_mode_off, getString(R.string.clear_speaker_title),
+        row(R.drawable.parts_speaker, getString(R.string.clear_speaker_title),
                 getString(R.string.clear_speaker_summary), true, true,
                 () -> startActivity(new Intent(this, ClearSpeakerActivity.class)));
         section("About");
-        row(android.R.drawable.ic_menu_info_details, Page.ABOUT.title, "Device, software and credits",
+        row(R.drawable.parts_info, Page.ABOUT.title, "Device, software and credits",
                 true, true, open(Page.ABOUT));
     }
 
     private void describeSwitch() {
-        master.setText(master.isChecked() ? "Use app profiles\nActive • Thermal, touch and refresh"
-                : "Use app profiles\nPaused • Saved choices are kept");
+        profileState.setText(master.isChecked() ? "Active  ·  Thermal, touch and refresh rate"
+                : "Paused  ·  Your settings are saved");
+    }
+
+    private GradientDrawable wash() {
+        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{PartsPalette.blend(card, accent, .22f),
+                        PartsPalette.blend(card, companion, .12f)});
+        gradient.setCornerRadius(dp(28));
+        return gradient;
     }
 
     private void about() {
         TextView banner = text(Build.MODEL + "\nSnapdragon 778G 5G\nAndroid "
-                + Build.VERSION.RELEASE + " • " + Build.DEVICE, 20, 0xffffffff);
-        GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff395da8, 0xff102955});
-        gradient.setCornerRadius(dp(24));
-        banner.setBackground(gradient);
+                + Build.VERSION.RELEASE + " • " + Build.DEVICE, 20, primary);
+        banner.setBackground(wash());
         banner.setGravity(Gravity.CENTER);
         banner.setPadding(dp(16), dp(36), dp(16), dp(36));
         body.addView(banner);
@@ -265,11 +359,15 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
             body.removeAllViews();
             values.clear();
             if (page == Page.BATTERY || page == Page.TEMP) {
-                chart = new StatusChart(this, page == Page.BATTERY, accent);
+                chart = new StatusChart(this, page == Page.BATTERY, accent, companion);
                 chart.setBackground(shape(card, true, true));
                 if (page == Page.TEMP) {
                     section("Last 2 minutes • 0–100 °C");
-                    body.addView(text("CPU in blue   •   Battery in purple", 14, secondary));
+                    LinearLayout legend = new LinearLayout(this);
+                    legend.setPadding(dp(8), 0, dp(8), dp(8));
+                    legend.addView(text("━  CPU      ", 14, accent));
+                    legend.addView(text("┄  Battery", 14, companion));
+                    body.addView(legend);
                 }
                 body.addView(chart, -1, dp(160));
             }
