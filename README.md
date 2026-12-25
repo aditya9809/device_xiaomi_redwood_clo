@@ -131,11 +131,23 @@ Missing readings can indicate a kernel, HAL or SELinux access limitation.
 The display shortcut opens Android display settings. There are no forced
 clocks, touch sampling rates, swap changes or factory calibration writes.
 
+Xiaomi Parts starts profile restoration after first unlock. Its Quick Settings
+tiles may be unavailable before then. The boot receiver handles refresh,
+thermal, DC dimming and HDR independently. Check logcat for the XiaomiParts,
+ThermalService and RefreshService tags if a feature fails to restore.
+
 For device validation, build XiaomiParts in the initialized ROM tree with
 `m XiaomiParts`. Check a saved profile before and after pausing, locking,
 charging and enabling Battery Saver. Compare battery and temperature values
 with `adb shell dumpsys battery` and `adb shell dumpsys thermalservice`.
 Verify that leaving each live page stops sampling.
+
+Cold boot with a PIN set and wait at the lock screen before unlocking.
+Verify that Android reaches the launcher and that the tiles and saved profiles
+work after unlock. Repeat with profiles paused and a charger connected.
+Check `adb shell getprop sys.boot_completed` for 1 and inspect
+`adb logcat -b crash -d` for repeated crashes of org.lineageos.settings
+or system_server. A boot property alone cannot verify stability.
 
 ## Refresh rate and animation checks
 

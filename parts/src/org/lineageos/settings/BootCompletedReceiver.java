@@ -20,50 +20,33 @@ package org.lineageos.settings;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.SharedPreferences;
-import androidx.preference.PreferenceManager;
 import android.hardware.display.DisplayManager;
-import android.util.Log;
+import android.os.UserManager;
+import android.view.Display;
 import android.view.Display.HdrCapabilities;
 
 import org.lineageos.settings.dcdimming.DcDimmingUtils;
-import org.lineageos.settings.utils.FileUtils;
-import org.lineageos.settings.thermal.ThermalUtils;
 import org.lineageos.settings.refreshrate.RefreshUtils;
+import org.lineageos.settings.thermal.ThermalUtils;
 
 public class BootCompletedReceiver extends BroadcastReceiver {
-    private static final boolean DEBUG = false;
-    private static final String TAG = "XiaomiParts";
-
     @Override
-    public void onReceive(final Context context, Intent intent) {
-        Log.i(TAG, "Received intent: " + intent.getAction());
+    public void onReceive(Context context, Intent intent) {
+        if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        // BOOT_COMPLETED and the manifest already gate delivery on unlock.
+        // Recheck before touching credential-encrypted state during user switches.
+        UserManager users = context.getSystemService(UserManager.class);
+        if (users == null || !users.isUserUnlocked()) return;
 
-        switch (intent.getAction()) {
-            case Intent.ACTION_LOCKED_BOOT_COMPLETED:
-                onLockedBootCompleted(context);
-                break;
-            case Intent.ACTION_BOOT_COMPLETED:
-                onBootCompleted(context);
-                break;
-        }
+        PartsGuard.run("refresh profiles", () -> RefreshUtils.initialize(context));
+        PartsGuard.run("thermal profiles", () -> ThermalUtils.startService(context));
+        PartsGuard.run("DC dimming", () -> DcDimmingUtils.restore(context));
+        PartsGuard.run("HDR override", () -> {
+            DisplayManager dm = context.getSystemService(DisplayManager.class);
+            if (dm == null || dm.getDisplay(Display.DEFAULT_DISPLAY) == null) return;
+            dm.overrideHdrTypes(Display.DEFAULT_DISPLAY, new int[] {
+                    HdrCapabilities.HDR_TYPE_DOLBY_VISION, HdrCapabilities.HDR_TYPE_HDR10,
+                    HdrCapabilities.HDR_TYPE_HLG, HdrCapabilities.HDR_TYPE_HDR10_PLUS});
+        });
     }
-
-    private static void onLockedBootCompleted(Context context) {
-        // Services that don't require reading from data.
-    }
-    
-    private static void onBootCompleted(Context context) {
-        // Data is now accessible (user has just unlocked).
-        RefreshUtils.initialize(context);
-        ThermalUtils.startService(context);
-        DcDimmingUtils.restore(context);
-
-        // Override HDR types to enable Dolby Vision
-        final DisplayManager dm = context.getSystemService(DisplayManager.class);
-        dm.overrideHdrTypes(android.view.Display.DEFAULT_DISPLAY,
-                new int[] {HdrCapabilities.HDR_TYPE_DOLBY_VISION, HdrCapabilities.HDR_TYPE_HDR10,
-                        HdrCapabilities.HDR_TYPE_HLG, HdrCapabilities.HDR_TYPE_HDR10_PLUS});
-    }        
 }

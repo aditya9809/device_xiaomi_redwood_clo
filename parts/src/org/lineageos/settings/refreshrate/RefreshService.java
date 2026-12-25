@@ -16,6 +16,7 @@
 
 package org.lineageos.settings.refreshrate;
 
+import org.lineageos.settings.PartsGuard;
 import org.lineageos.settings.ProfileSwitch;
 
 import android.app.ActivityTaskManager;
@@ -45,18 +46,34 @@ public class RefreshService extends Service {
     private volatile boolean mStopped;
     private volatile boolean mTrackTasks;
 
+    private volatile boolean mReceiverRegistered;
+    private volatile boolean mTasksRegistered;
+
     private final Runnable mUpdate = () -> {
+        if (!PartsGuard.run("Refresh update", this::updateProfile)) {
+            mTrackTasks = false;
+            mPreviousApp = null;
+            restoreDefaults();
+        }
+    };
+
+    private void restoreDefaults() {
+        PartsGuard.run("Refresh restore", () -> mRefreshUtils.setRefreshRate(null));
+    }
+
+    private void updateProfile() {
         if (mStopped) return;
         String pkg = null;
         PowerManager power = getSystemService(PowerManager.class);
-        mTrackTasks = ProfileSwitch.enabled(this) && power.isInteractive() && !power.isPowerSaveMode();
+        mTrackTasks = mReceiverRegistered && mTasksRegistered && ProfileSwitch.enabled(this)
+                && power.isInteractive() && !power.isPowerSaveMode();
         if (mTrackTasks) {
             try {
                 RootTaskInfo info = mTasks.getFocusedRootTaskInfo();
                 if (info != null && info.topActivity != null) {
                     pkg = info.topActivity.getPackageName();
                 }
-            } catch (RemoteException | SecurityException e) {
+            } catch (RemoteException | RuntimeException e) {
                 Log.w(TAG, "Could not read foreground task", e);
             }
         }
@@ -65,7 +82,7 @@ public class RefreshService extends Service {
             mRefreshUtils.setRefreshRate(pkg);
             mPreviousApp = pkg;
         }
-    };
+    }
 
     private void scheduleUpdate() {
         if (mStopped) return;
@@ -93,14 +110,16 @@ public class RefreshService extends Service {
         mThread.start();
         mWorker = new Handler(mThread.getLooper());
         mRefreshUtils = new RefreshUtils(this);
-        mTasks = ActivityTaskManager.getService();
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
-        registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        mReceiverRegistered = PartsGuard.run("Refresh receiver", () ->
+                registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED));
         try {
+            mTasks = ActivityTaskManager.getService();
             mTasks.registerTaskStackListener(mTaskListener);
-        } catch (RemoteException | SecurityException e) {
+            mTasksRegistered = true;
+        } catch (RemoteException | RuntimeException e) {
             Log.w(TAG, "Could not register task listener", e);
         }
     }
@@ -108,14 +127,16 @@ public class RefreshService extends Service {
     @Override
     public void onDestroy() {
         mStopped = true;
-        unregisterReceiver(mReceiver);
+        if (mReceiverRegistered) {
+            PartsGuard.run("receiver cleanup", () -> unregisterReceiver(mReceiver));
+        }
         try {
-            mTasks.unregisterTaskStackListener(mTaskListener);
-        } catch (RemoteException | SecurityException e) {
+            if (mTasksRegistered) mTasks.unregisterTaskStackListener(mTaskListener);
+        } catch (RemoteException | RuntimeException e) {
             Log.w(TAG, "Could not unregister task listener", e);
         }
         mWorker.removeCallbacksAndMessages(null);
-        mWorker.post(() -> mRefreshUtils.setRefreshRate(null));
+        mWorker.post(this::restoreDefaults);
         mThread.quitSafely();
         super.onDestroy();
     }
