@@ -34,12 +34,35 @@ public class RefreshPolicyTest {
         check(new RefreshPolicy("broken").isEmpty());
         check(new RefreshPolicy(null).isEmpty());
 
+        RefreshPolicy.Downshift gate = new RefreshPolicy.Downshift();
+        check(gate.waitMs("game", 60, 120, 0, 1) == 433);
+        check(gate.waitMs("game", 60, 120, 100, 1) == 333);
+        check(gate.waitMs("game", 60, 120, 433, 1) == 0);
+        check(gate.waitMs("camera", 90, 120, 450, 1) == 433);
+        check(gate.waitMs(null, 0, 120, 470, 1) == 0);
+        check(gate.waitMs("camera", 90, 120, 490, 0.5f) == 217);
+        check(gate.waitMs("camera", 90, 120, 500, 0) == 0);
+        check(gate.waitMs("game", 120, 60, 520, 1) == 0);
+        check(gate.waitMs("game", 60, 60, 530, 1) == 0);
+        check(gate.waitMs("game", 60, 0, 600, 10) == 433);
+        check(gate.waitMs("game", 90, 120, 800, 1) == 433);
+        Range defaults = new Range(0, 120, true, true);
+        check(defaults.override(120).matches(defaults));
+        check(defaults.override(60).defaultMin && !defaults.override(60).defaultPeak);
+        check(!defaults.matches(new Range(0, 120)));
+        StringBuilder order = new StringBuilder();
+        new Range(120, 0).transitionTo(new Range(60, 60),
+                (peak, hz) -> order.append(peak ? "P" : "M"));
+        check(order.toString().equals("MP"));
         Range adaptive = new Range(60, 120);
         Range fixed = new Range(120, 120);
         check(adaptive.override(90).min == 60);
         check(fixed.override(60).min == 60);
         check(fixed.override(0) == fixed);
         TreeSet<Integer> modes = new TreeSet<>(Arrays.asList(120, 60, 90, 90));
+        check(RefreshPolicy.supports(0, modes) && RefreshPolicy.supports(2, modes));
+        check(!RefreshPolicy.supports(2, new TreeSet<>(Arrays.asList(60, 120))));
+        check(!RefreshPolicy.supports(-1, modes) && !RefreshPolicy.supports(4, modes));
         Range current = adaptive;
         for (int expected : new int[]{120, 90, 60, 120}) {
             Range next = current.next(modes);

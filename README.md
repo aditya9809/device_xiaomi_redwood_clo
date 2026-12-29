@@ -2,6 +2,40 @@ Copyright (C) 2026 Paranoid Android
 
 # POCO X5 Pro 5G / Redmi Note 12 Pro Speed (redwood)
 
+## Motion and profile update · clo-6.18
+
+This is a source candidate. Keep this branch paired with its own kernel,
+DTBO, boot images, modules and firmware. The two branches now use the same
+Xiaomi Parts dashboard and profile logic. No CPU, GPU, charging, SELinux
+or thermal limits were raised. Use the build wrapper below for the matching
+Quickstep patch. It runs both Java policy suites before changing Launcher3.
+
+- A focus gain triggers a fresh foreground query. The delayed stack callback
+  still handles changes inside a task. Refresh and thermal profiles share
+  one listener, one worker and one query per update.
+- A lower per-app refresh cap from the baseline waits up to 433 ms from
+  focus, scaled down with the transition animation setting. This gives
+  Quickstep time to finish. Zero scale skips the delay. Focus is rechecked
+  before applying the cap. No fixed 120 Hz lock or persistent boost is used.
+- Unsupported panel rates are disabled. Returning home, pausing profiles
+  or entering Battery Saver requests restoration of the previous range.
+  Test manual overrides, a quick reversal during launch, a reboot with an
+  active profile and an app switch during the delay.
+- For an A/B comparison, capture three matching runs per build on the same
+  phone and firmware. From this directory, run
+  `bash tools/trace-motion.sh run-1.perfetto-trace` with one authorized
+  Redwood connected. Repeat the same launches and swipe-home gestures for
+  30 seconds. Query the trace with [Perfetto](https://ui.perfetto.dev)
+  using [motion.sql](tools/motion.sql). Compare launcher and display jank
+  separately, at the same refresh setting and temperature. Frame span is
+  neither input latency nor startup time. Empty output is inconclusive.
+
+References for this update include Calcite's
+[task notifications](https://github.com/AOSPA/android_frameworks_base/blob/calcite/services/core/java/com/android/server/wm/TaskChangeNotificationController.java),
+[display mode policy](https://github.com/AOSPA/android_frameworks_base/blob/calcite/services/core/java/com/android/server/display/mode/DisplayModeDirector.java),
+[Quickstep transitions](https://github.com/AOSPA/android_packages_apps_Launcher3/blob/8120c82554ad532937dc0fddd5cb251b8bf45f46/quickstep/src/com/android/launcher3/QuickstepTransitionManager.java)
+and [Perfetto FrameTimeline](https://github.com/google/perfetto/blob/main/docs/data-sources/frametimeline.md).
+
 Development branch for Android 17, product `aospa_redwood`, targeting the
 CLO-based Paranoid Android Calcite source tree. This device configuration
 depends on AOSPA product files and Qualcomm components. It is not a standalone
@@ -88,21 +122,59 @@ encryption, display, touch, calls and mobile data, Wi-Fi, Bluetooth, cameras,
 audio, charging, thermal protection and suspend on actual redwood hardware
 before considering a release.
 
+## Xiaomi Parts
+
+Open **Settings → System → Xiaomi Parts**. The **App profiles** switch pauses
+thermal, touch and refresh overrides together while retaining saved choices.
+DC dimming, speaker cleaning and the manual refresh tile stay independent.
+Under **Manage profiles**, choose a launcher app, select its refresh cap and
+thermal profile, then save. Games and Performance open touch tuning when
+all three touch nodes are writable. Reset clears that app's touch preferences
+and returns it to balanced cooling and the system refresh policy.
+
+Tap a swatch under **Accent colour** to choose Sage (default), Terracotta,
+Honey, Dusty rose, Orchid or Wallpaper. The last swatch follows Android's
+wallpaper accent and uses Sage for blue tones. Your selection persists
+across restarts and adapts to light and dark mode. Native dialogs and
+linked system pages retain Android's theme.
+
+CPU, GPU, ZRAM, battery and thermal pages are read-only. While visible they
+sample every two seconds. The graph keeps up to two minutes in memory.
+Missing readings can indicate a kernel, HAL or SELinux access limitation.
+The display shortcut opens Android display settings. There are no forced
+clocks, touch sampling rates, swap changes or factory calibration writes.
+
+Xiaomi Parts starts profile restoration after first unlock. Its Quick Settings
+tiles may be unavailable before then. One worker handles refresh and thermal profiles.
+DC dimming and HDR restoration have independent error handling. Check logcat for the XiaomiParts,
+ThermalService and RefreshService tags if a feature fails to restore.
+
+For device validation, build XiaomiParts in the initialized ROM tree with
+`m XiaomiParts`. Check a saved profile before and after pausing, locking,
+charging and enabling Battery Saver. Compare battery and temperature values
+with `adb shell dumpsys battery` and `adb shell dumpsys thermalservice`.
+Verify that leaving each live page stops sampling.
+
+Cold boot with a PIN set and wait at the lock screen before unlocking.
+Verify that Android reaches the launcher and that the tiles and saved profiles
+work after unlock. Repeat with profiles paused and a charger connected.
+Check `adb shell getprop sys.boot_completed` for 1 and inspect
+`adb logcat -b crash -d` for repeated crashes of org.lineageos.settings
+or system_server. A boot property alone cannot verify stability.
+
 ## Refresh rate and animation checks
 
 The XiaomiParts tile cycles from adaptive to the highest fixed rate, through
 lower fixed rates at the active resolution, then back to adaptive. A per-app
 profile sets a peak and lowers the minimum only when needed. Clearing the last
-profile stops the listener. Lock screen transitions allow up to 120 Hz while
+refresh profile leaves thermal tracking independent. Lock screen transitions allow up to 120 Hz while
 always-on display retains its 60 Hz cap. The adaptive touch timer is 500 ms.
 System power, display and thermal policies still apply.
 
 Run the policy regression tests from this directory with JDK 17 or newer.
 
 ```sh
-classes=$(mktemp -d)
-javac -d "$classes" parts/src/org/lineageos/settings/refreshrate/RefreshPolicy.java tests/RefreshPolicyTest.java
-java -cp "$classes" org.lineageos.settings.refreshrate.RefreshPolicyTest
+bash tools/check-profiles.sh
 ```
 
 On hardware, compare the previous and new builds at matched brightness,

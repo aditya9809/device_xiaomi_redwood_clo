@@ -22,6 +22,10 @@ final class RefreshPolicy {
         }
     }
 
+    static boolean supports(int state, SortedSet<Integer> rates) {
+        return state == 0 || (state > 0 && state < HZ.length && rates.contains(HZ[state]));
+    }
+
     boolean isEmpty() { return profiles.isEmpty(); }
     int state(String pkg) { return profiles.getOrDefault(pkg, 0); }
     int peak(String pkg) { return HZ[state(pkg)]; }
@@ -43,17 +47,63 @@ final class RefreshPolicy {
         return out.toString();
     }
 
+    // Delay only a new cap that would lower the current ceiling during launch.
+    // Repeated focus/stack notifications must not restart the deadline.
+    static final class Downshift {
+        private static final long LAUNCH_MS = 433;
+        private String owner;
+        private int rate;
+        private long deadline;
+
+        long waitMs(String pkg, int hz, float currentPeak, long now, float scale) {
+            if (pkg == null || hz <= 0 || (currentPeak > 0 && hz >= currentPeak)
+                    || !Float.isFinite(scale) || scale <= 0) {
+                clear();
+                return 0;
+            }
+            if (!pkg.equals(owner) || hz != rate) {
+                owner = pkg;
+                rate = hz;
+                deadline = now + Math.round(LAUNCH_MS * Math.min(1f, scale));
+            }
+            return Math.max(0L, deadline - now);
+        }
+
+        void clear() { owner = null; }
+    }
+
     static final class Range {
         final float min;
         final float peak;
 
+        final boolean defaultMin;
+        final boolean defaultPeak;
+
         Range(float min, float peak) {
+            this(min, peak, false, false);
+        }
+
+        Range(float min, float peak, boolean defaultMin, boolean defaultPeak) {
             this.min = min;
             this.peak = peak;
+            this.defaultMin = defaultMin;
+            this.defaultPeak = defaultPeak;
+        }
+
+        boolean matches(Range other) {
+            return min == other.min && peak == other.peak && defaultMin == other.defaultMin
+                    && defaultPeak == other.defaultPeak;
+        }
+
+        // A zero peak means uncapped. Infinity requests the highest supported rate.
+        private float ceiling() {
+            return peak == 0 ? Float.POSITIVE_INFINITY : peak;
         }
 
         Range override(int hz) {
-            return hz == 0 ? this : new Range(Math.min(min, hz), hz);
+            if (hz == 0) return this;
+            return new Range(Math.min(min, hz), hz, defaultMin && min <= hz,
+                    defaultPeak && peak == hz);
         }
 
         // Adaptive -> highest fixed -> lower fixed modes -> adaptive.
@@ -70,9 +120,11 @@ final class RefreshPolicy {
 
         void transitionTo(Range target, Writer writer) {
             // Raise the ceiling first when increasing, lower the floor first when decreasing.
-            if (target.peak > peak) writer.write(true, target.peak);
-            if (target.min != min) writer.write(false, target.min);
-            if (target.peak < peak) writer.write(true, target.peak);
+            boolean changePeak = peak != target.peak || defaultPeak != target.defaultPeak;
+            boolean raise = target.ceiling() > ceiling();
+            if (changePeak && raise) writer.write(true, target.peak);
+            if (target.min != min || target.defaultMin != defaultMin) writer.write(false, target.min);
+            if (changePeak && !raise) writer.write(true, target.peak);
         }
     }
 

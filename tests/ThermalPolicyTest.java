@@ -13,6 +13,7 @@ public class ThermalPolicyTest {
             check(allowed == (mask == 11));
         }
         ThermalPolicy p = new ThermalPolicy(null);
+        check(!p.isEmpty() && new ThermalPolicy("broken").isEmpty());
         check(p.state(null) == 0 && ThermalPolicy.scene(0).equals("0"));
         check(p.state("com.android.camera") == 2 && p.state("com.google.android.dialer") == 3);
         check(p.state("android.camera") == 0);

@@ -20,7 +20,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.SystemProperties;
-import android.os.UserHandle;
 
 import androidx.preference.PreferenceManager;
 
@@ -46,17 +45,22 @@ public final class ThermalUtils {
     private String mSaved;
     private ThermalPolicy mPolicy;
 
-    protected ThermalUtils(Context context) {
+    public ThermalUtils(Context context) {
         mSharedPrefs = PreferenceManager.getDefaultSharedPreferences(context);
     }
 
     public static void startService(Context context) {
-        context.startServiceAsUser(new Intent(context, ThermalService.class),
-                UserHandle.CURRENT);
+        org.lineageos.settings.PartsGuard.run("profile service", () ->
+                context.startService(new Intent(context, ThermalService.class)));
     }
 
     private ThermalPolicy policy() {
-        String saved = mSharedPrefs.getString(THERMAL_CONTROL, "");
+        String saved;
+        try {
+            saved = mSharedPrefs.getString(THERMAL_CONTROL, "");
+        } catch (ClassCastException e) {
+            saved = "invalid"; // A malformed record yields no active profiles.
+        }
         if (!saved.equals(mSaved)) {
             mPolicy = new ThermalPolicy(saved);
             mSaved = saved;
@@ -64,12 +68,16 @@ public final class ThermalUtils {
         return mPolicy;
     }
 
-    protected void writePackage(String packageName, int mode) {
+    boolean hasProfiles() {
+        return !policy().isEmpty();
+    }
+
+    public void writePackage(String packageName, int mode) {
         String saved = policy().update(packageName, mode);
         mSharedPrefs.edit().putString(THERMAL_CONTROL, saved).apply();
     }
 
-    protected int getStateForPackage(String packageName) {
+    public int getStateForPackage(String packageName) {
         return policy().state(packageName);
     }
 
@@ -92,7 +100,7 @@ public final class ThermalUtils {
         return mAppliedScene != null;
     }
 
-    static boolean supportsTouchModes() {
+    public static boolean supportsTouchModes() {
         return FileUtils.isFileWritable(Constants.FILE_TOUCH_TOLERANCE)
                 && FileUtils.isFileWritable(Constants.FILE_TOUCH_UP_THRESHOLD)
                 && FileUtils.isFileWritable(Constants.FILE_TOUCH_EDGE_FILTER);

@@ -29,6 +29,8 @@ final class ThermalPolicy {
         }
     }
 
+    boolean isEmpty() { return profiles.isEmpty(); }
+
     int state(String pkg) {
         return pkg == null ? 0 : profiles.getOrDefault(pkg, 0);
     }

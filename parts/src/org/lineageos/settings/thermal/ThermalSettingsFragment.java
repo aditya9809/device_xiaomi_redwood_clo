@@ -70,7 +70,9 @@ public class ThermalSettingsFragment extends PreferenceFragment
 
         mApplicationsState = ApplicationsState.getInstance(getActivity().getApplication());
         mSession = mApplicationsState.newSession(this);
-        mSession.onResume();
+        // LauncherFilter already queries launcher activities. No package size,
+        // home-app or duplicate launcher scan is needed to render these rows.
+        mSession.setSessionFlags(ApplicationsState.FLAG_SESSION_REQUEST_ICONS);
         mLauncherFilter = new LauncherFilter(getActivity().getPackageManager());
 
         mAllPackagesAdapter = new AllPackagesAdapter();
@@ -97,16 +99,21 @@ public class ThermalSettingsFragment extends PreferenceFragment
     @Override
     public void onResume() {
         super.onResume();
+        mSession.onResume();
         getActivity().setTitle(getResources().getString(R.string.thermal_title));
         rebuild();
     }
 
     @Override
-    public void onDestroy() {
-        super.onDestroy();
-
+    public void onPause() {
         mSession.onPause();
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroy() {
         mSession.onDestroy();
+        super.onDestroy();
     }
 
     @Override
@@ -344,6 +351,7 @@ public class ThermalSettingsFragment extends PreferenceFragment
             int currentState = mThermalUtils.getStateForPackage(entry.info.packageName);
             if (currentState != position) {
                 mThermalUtils.writePackage(entry.info.packageName, position);
+                ThermalUtils.startService(parent.getContext());
                 int row = mEntries.indexOf(entry);
                 if (row >= 0) notifyItemChanged(row);
             }
