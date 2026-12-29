@@ -183,6 +183,41 @@ thermal profile, then save. Games and Performance open touch tuning when
 all three touch nodes are writable. Reset clears that app's touch preferences
 and returns it to balanced cooling and the system refresh policy.
 
+### Recovery, idle and gaming
+
+**Xiaomi Parts safe mode** pauses app overrides, suspends saved DC dimming,
+blocks both Parts tiles and clears session diagnostics. Saved profiles and
+the original master switch survive. Manually selected system refresh rates
+stay in place. Toggle off to resume. Reboot in the desired mode to skip or
+restore the boot-only HDR override. Android safe mode also activates these
+guards. These controls cannot repair a failed kernel boot.
+
+**Smart idle** runs automatically. It releases the foreground-task listener
+when the phone is asleep, locked or in Doze. When unlocked it registers
+again only if profiles or diagnostics need it. No extra wake alarm, periodic
+polling, process killing or charging limit is involved. Screen-off intervals
+of at least one minute appear under **Device status → Gaming & idle**.
+
+For **gaming diagnostics**, select a game there, play it and return to the
+page. The last uninterrupted foreground session shows elapsed time, start
+and end battery percentage, peak reported battery temperature and highest
+Android thermal status. The selection continues until cleared or the process
+exits. The game does not need a performance profile. System events may miss
+short peaks. External power is flagged when observed. Results stay in memory.
+**Stop and clear** clears both reports and stops monitoring the selected app.
+Automatic idle detection continues.
+
+For game frame diagnostics use an authorized test phone and run
+`bash tools/trace-motion.sh game-1.perfetto-trace game` during gameplay.
+Query the trace with `tools/motion.sql` and find the game's process. The
+dropped and late columns count distinct frame tokens with a matching layer.
+They can overlap. No rows means no usable FrameTimeline data for that game.
+Phone-side session reports cannot see other apps' frame timings.
+
+On device, verify lock/unlock, Battery Saver, Doze, an app switch while
+playing, and a reboot with safe mode enabled. Confirm both tiles and saved
+profiles resume correctly when leaving safe mode.
+
 Open **Device status → Touch & Display Lab** and move continuously on the
 dot grid. Each gesture measures delivered motion samples including batched
 history, peak simultaneous contacts, the reported display rate and window

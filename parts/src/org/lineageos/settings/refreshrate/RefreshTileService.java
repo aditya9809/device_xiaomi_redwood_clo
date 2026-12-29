@@ -17,6 +17,8 @@
 
 package org.lineageos.settings.refreshrate;
 
+import org.lineageos.settings.ProfileSwitch;
+
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
@@ -30,7 +32,7 @@ public class RefreshTileService extends TileService {
         RefreshPolicy.Range range;
         try {
             rates = RefreshUtils.supportedRates(this);
-            if (rates.size() < 2) {
+            if (ProfileSwitch.safe(this) || rates.size() < 2) {
                 tile.setState(Tile.STATE_UNAVAILABLE);
                 tile.updateTile();
                 return;

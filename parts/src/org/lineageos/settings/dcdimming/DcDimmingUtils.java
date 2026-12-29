@@ -11,6 +11,7 @@ import android.util.Log;
 
 import androidx.preference.PreferenceManager;
 
+import org.lineageos.settings.ProfileSwitch;
 import org.lineageos.settings.utils.FileUtils;
 
 public final class DcDimmingUtils {
@@ -35,14 +36,14 @@ public final class DcDimmingUtils {
     }
 
     public static boolean setEnabled(Context context, boolean enable) {
-        if (!isSupported() || !writeNode(enable)) return false;
+        if (ProfileSwitch.safe(context) || !isSupported() || !writeNode(enable)) return false;
         getPreferences(context).edit().putBoolean(KEY_DC_DIMMING, enable).apply();
         return true;
     }
 
     public static void restore(Context context) {
         if (isSupported() && isEnabled(context)) {
-            writeNode(true);
+            writeNode(!ProfileSwitch.safe(context));
         }
     }
 
