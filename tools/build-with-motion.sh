@@ -10,6 +10,9 @@ if [[ ! -x ./rom-build.sh || ! -e "$launcher/.git" ]]; then
     exit 2
 fi
 
+# Catch profile regressions before touching the launcher checkout.
+bash "$tools/check-profiles.sh"
+
 apply() {
     git -C "$launcher" apply "$@" "$patch"
 }

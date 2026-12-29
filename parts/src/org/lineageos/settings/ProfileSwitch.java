@@ -3,7 +3,6 @@ package org.lineageos.settings;
 
 import android.content.Context;
 import androidx.preference.PreferenceManager;
-import org.lineageos.settings.refreshrate.RefreshUtils;
 import org.lineageos.settings.thermal.ThermalUtils;
 
 public final class ProfileSwitch {
@@ -18,6 +17,5 @@ public final class ProfileSwitch {
     static void set(Context context, boolean enabled) {
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, enabled).apply();
         ThermalUtils.startService(context);
-        RefreshUtils.initialize(context);
     }
 }

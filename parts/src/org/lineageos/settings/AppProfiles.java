@@ -18,11 +18,12 @@ import org.lineageos.settings.refreshrate.RefreshUtils;
 import org.lineageos.settings.thermal.ThermalUtils;
 import org.lineageos.settings.thermal.TouchSettingsActivity;
 
-import java.util.ArrayList;
+import java.text.Collator;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 final class AppProfiles {
     private final Activity host;
@@ -40,38 +41,67 @@ final class AppProfiles {
     void choose() {
         AlertDialog progress = new AlertDialog.Builder(host).setMessage("Loading apps…").show();
         dialog = progress;
-        loader.execute(() -> {
-            PackageManager pm = host.getPackageManager();
-            Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-            List<ResolveInfo> apps = new ArrayList<>(pm.queryIntentActivities(launcher, 0));
-            apps.sort(new ResolveInfo.DisplayNameComparator(pm));
-            LinkedHashMap<String, String> names = new LinkedHashMap<>();
-            for (ResolveInfo app : apps) {
-                if (Thread.currentThread().isInterrupted()) return;
-                String pkg = app.activityInfo.packageName;
-                names.putIfAbsent(pkg, app.loadLabel(pm).toString());
+        Future<?> query = loader.submit(() -> {
+            if (!PartsGuard.run("launcher application list", () -> loadApps(progress))) {
+                host.runOnUiThread(() -> {
+                    if (!progress.isShowing() || host.isFinishing() || host.isDestroyed()) return;
+                    progress.dismiss();
+                    android.widget.Toast.makeText(host, "Unable to load apps",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                });
             }
-            String[] packages = names.keySet().toArray(new String[0]);
-            String[] labels = new String[packages.length];
-            for (int i = 0; i < packages.length; i++) {
-                labels[i] = names.get(packages[i]) + "\n" + packages[i];
-            }
-            host.runOnUiThread(() -> {
-                if (!progress.isShowing() || host.isFinishing() || host.isDestroyed()) return;
-                progress.dismiss();
-                dialog = new AlertDialog.Builder(host)
-                        .setTitle(labels.length == 0 ? "No launchable apps" : "App profiles")
-                        .setItems(labels, (d, i) -> edit(packages[i], names.get(packages[i])))
-                        .setNegativeButton(android.R.string.cancel, null).show();
-            });
+        });
+        progress.setOnCancelListener(d -> query.cancel(true));
+    }
+
+    private void loadApps(AlertDialog progress) {
+        PackageManager pm = host.getPackageManager();
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        // Resolve each app label once. ResolveInfo.DisplayNameComparator reloads
+        // both labels on every comparison, even for repeated launcher aliases.
+        LinkedHashMap<String, String> names = new LinkedHashMap<>();
+        for (ResolveInfo app : pm.queryIntentActivities(launcher, 0)) {
+            if (Thread.currentThread().isInterrupted()) return;
+            String pkg = app.activityInfo.packageName;
+            if (!names.containsKey(pkg)) names.put(pkg, app.loadLabel(pm).toString());
+        }
+        String[] packages = names.keySet().toArray(new String[0]);
+        Collator collator = Collator.getInstance();
+        Arrays.sort(packages, (a, b) -> collator.compare(names.get(a), names.get(b)));
+        String[] labels = new String[packages.length];
+        for (int i = 0; i < packages.length; i++) {
+            labels[i] = names.get(packages[i]) + "\n" + packages[i];
+        }
+        host.runOnUiThread(() -> {
+            if (!progress.isShowing() || host.isFinishing() || host.isDestroyed()) return;
+            progress.dismiss();
+            dialog = new AlertDialog.Builder(host)
+                    .setTitle(labels.length == 0 ? "No launchable apps" : "App profiles")
+                    .setItems(labels, (d, i) -> edit(packages[i], names.get(packages[i])))
+                    .setNegativeButton(android.R.string.cancel, null).show();
         });
     }
 
-    private Spinner choice(LinearLayout layout, String title, int selected, int... strings) {
+    private Spinner choice(LinearLayout layout, String title, int selected, boolean[] enabled, int... strings) {
         TextView label = new TextView(host);
         label.setText(title);
         layout.addView(label);
-        ArrayAdapter<String> options = new ArrayAdapter<>(host, android.R.layout.simple_spinner_item);
+        ArrayAdapter<String> options = new ArrayAdapter<String>(
+                host, android.R.layout.simple_spinner_item) {
+            @Override
+            public boolean areAllItemsEnabled() { return enabled == null; }
+
+            @Override
+            public boolean isEnabled(int position) { return enabled == null || enabled[position]; }
+
+            @Override
+            public android.view.View getDropDownView(int position, android.view.View view,
+                    android.view.ViewGroup parent) {
+                android.view.View row = super.getDropDownView(position, view, parent);
+                row.setEnabled(isEnabled(position));
+                return row;
+            }
+        };
         options.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         for (int id : strings) options.add(host.getString(id));
         Spinner spinner = new Spinner(host);
@@ -90,9 +120,10 @@ final class AppProfiles {
         layout.setPadding(pad, pad, pad, 0);
         scroll.addView(layout);
         Spinner rate = choice(layout, "Refresh rate", refresh.getStateForPackage(pkg),
-                R.string.refresh_default, R.string.refresh_medium, R.string.refresh_high,
+                RefreshUtils.availableModes(host), R.string.refresh_default,
+                R.string.refresh_medium, R.string.refresh_high,
                 R.string.refresh_extreme);
-        Spinner scene = choice(layout, "Thermal profile", thermal.getStateForPackage(pkg),
+        Spinner scene = choice(layout, "Thermal profile", thermal.getStateForPackage(pkg), null,
                 R.string.thermal_default, R.string.thermal_benchmark, R.string.thermal_camera,
                 R.string.thermal_dialer, R.string.thermal_gaming);
         TextView hint = new TextView(host);
@@ -118,9 +149,9 @@ final class AppProfiles {
     }
 
     private void save(String pkg, int rate, int scene) {
-        refresh.writePackage(pkg, rate);
         thermal.writePackage(pkg, scene);
-        ThermalUtils.startService(host);
+        // Signal the shared worker only after both choices are saved.
+        refresh.writePackage(pkg, rate);
     }
 
     void close() {

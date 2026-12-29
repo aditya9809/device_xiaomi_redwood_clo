@@ -26,7 +26,6 @@ import android.view.Display;
 import android.view.Display.HdrCapabilities;
 
 import org.lineageos.settings.dcdimming.DcDimmingUtils;
-import org.lineageos.settings.refreshrate.RefreshUtils;
 import org.lineageos.settings.thermal.ThermalUtils;
 
 public class BootCompletedReceiver extends BroadcastReceiver {
@@ -38,8 +37,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
         UserManager users = context.getSystemService(UserManager.class);
         if (users == null || !users.isUserUnlocked()) return;
 
-        PartsGuard.run("refresh profiles", () -> RefreshUtils.initialize(context));
-        PartsGuard.run("thermal profiles", () -> ThermalUtils.startService(context));
+        PartsGuard.run("app profiles", () -> ThermalUtils.startService(context));
         PartsGuard.run("DC dimming", () -> DcDimmingUtils.restore(context));
         PartsGuard.run("HDR override", () -> {
             DisplayManager dm = context.getSystemService(DisplayManager.class);

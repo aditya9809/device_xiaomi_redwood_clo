@@ -17,45 +17,39 @@
 
 package org.lineageos.settings.refreshrate;
 
-import android.hardware.display.DisplayManager;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
-import android.view.Display;
 
 import java.util.SortedSet;
-import java.util.TreeSet;
 
 public class RefreshTileService extends TileService {
     private void refresh(boolean cycle) {
         Tile tile = getQsTile();
         if (tile == null) return;
-        Display display = getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY);
-        SortedSet<Integer> rates = new TreeSet<>();
-        if (display != null) {
-            Display.Mode active = display.getMode();
-            for (Display.Mode mode : display.getSupportedModes()) {
-                if (mode.getPhysicalWidth() == active.getPhysicalWidth()
-                        && mode.getPhysicalHeight() == active.getPhysicalHeight()) {
-                    rates.add(Math.round(mode.getRefreshRate()));
+        SortedSet<Integer> rates;
+        RefreshPolicy.Range range;
+        try {
+            rates = RefreshUtils.supportedRates(this);
+            if (rates.size() < 2) {
+                tile.setState(Tile.STATE_UNAVAILABLE);
+                tile.updateTile();
+                return;
+            }
+            synchronized (RefreshUtils.class) {
+                range = RefreshUtils.read(this);
+                if (cycle) {
+                    RefreshUtils.apply(this, range, range.next(rates));
+                    range = RefreshUtils.read(this);
                 }
             }
-        }
-        for (int blocked : getResources().getIntArray(
-                org.lineageos.settings.R.array.refresh_rate_tile_blocklist)) {
-            rates.remove(blocked);
-        }
-        if (rates.size() < 2) {
+        } catch (RuntimeException e) {
+            android.util.Log.w("RefreshTile", "Unable to change refresh rate", e);
             tile.setState(Tile.STATE_UNAVAILABLE);
             tile.updateTile();
             return;
         }
-        RefreshPolicy.Range range = RefreshUtils.read(this);
-        if (cycle) {
-            RefreshUtils.apply(this, range, range.next(rates));
-            range = RefreshUtils.read(this);
-        }
-        int min = Math.max(rates.first(), Math.round(range.min));
-        int max = range.peak > 0 ? Math.round(range.peak) : rates.last();
+        int min = Math.min(rates.last(), Math.max(rates.first(), Math.round(range.min)));
+        int max = range.peak > 0 ? Math.min(rates.last(), Math.round(range.peak)) : rates.last();
         String label = min == max ? max + " Hz" : min + " – " + max + " Hz";
         tile.setContentDescription(label);
         tile.setSubtitle(label);

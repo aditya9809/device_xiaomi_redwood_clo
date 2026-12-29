@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Run from a device checkout or from the synced ROM root.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+for jdk in "$root"/../../../prebuilts/jdk/jdk{21,17}/linux-x86; do
+    if [[ -x "$jdk/bin/javac" ]]; then
+        export PATH="$jdk/bin:$PATH"
+        break
+    fi
+done
+cd "$root"
+out=$(mktemp -d)
+trap 'rm -rf -- "$out"' EXIT
+src=parts/src/org/lineageos/settings
+javac -d "$out" "$src/refreshrate/RefreshPolicy.java" "$src/thermal/ThermalPolicy.java" \
+    tests/RefreshPolicyTest.java tests/ThermalPolicyTest.java
+java -cp "$out" org.lineageos.settings.refreshrate.RefreshPolicyTest
+java -cp "$out" org.lineageos.settings.thermal.ThermalPolicyTest

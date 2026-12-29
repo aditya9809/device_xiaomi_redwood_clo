@@ -68,12 +68,15 @@ public class RefreshSettingsFragment extends PreferenceFragment
 
         mApplicationsState = ApplicationsState.getInstance(getActivity().getApplication());
         mSession = mApplicationsState.newSession(this);
-        mSession.onResume();
+        // LauncherFilter already queries launcher activities. No package size,
+        // home-app or duplicate launcher scan is needed to render these rows.
+        mSession.setSessionFlags(ApplicationsState.FLAG_SESSION_REQUEST_ICONS);
         mLauncherFilter = new LauncherFilter(getActivity().getPackageManager());
 
         mAllPackagesAdapter = new AllPackagesAdapter();
 
         mRefreshUtils = new RefreshUtils(getActivity());
+        mEnabledModes = RefreshUtils.availableModes(getActivity());
     }
 
     @Override
@@ -95,15 +98,20 @@ public class RefreshSettingsFragment extends PreferenceFragment
     @Override
     public void onResume() {
         super.onResume();
+        mSession.onResume();
         rebuild();
     }
 
     @Override
-    public void onDestroy() {
-        super.onDestroy();
-
+    public void onPause() {
         mSession.onPause();
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroy() {
         mSession.onDestroy();
+        super.onDestroy();
     }
 
     @Override
@@ -212,7 +220,15 @@ public class RefreshSettingsFragment extends PreferenceFragment
         }
     }
 
+    private boolean[] mEnabledModes;
+
     private class ModeAdapter extends BaseAdapter {
+
+        @Override
+        public boolean areAllItemsEnabled() { return false; }
+
+        @Override
+        public boolean isEnabled(int position) { return mEnabledModes[position]; }
 
         private final LayoutInflater inflater;
         private final int[] items = {
@@ -251,6 +267,7 @@ public class RefreshSettingsFragment extends PreferenceFragment
                         parent, false);
             }
 
+            view.setEnabled(isEnabled(position));
             view.setText(items[position]);
             view.setTextSize(14f);
             return view;
