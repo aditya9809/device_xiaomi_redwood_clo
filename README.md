@@ -30,6 +30,24 @@ Quickstep patch. It runs the Java policy and gesture tests before changing Launc
   separately, at the same refresh setting and temperature. Frame span is
   neither input latency nor startup time. Empty output is inconclusive.
 
+### Compare two builds offline
+
+Export one CSV per trace from the Perfetto SQL results above. Put matching
+runs into separate folders. From the device tree, run the following with
+Python 3 and at least three runs per folder.
+
+```sh
+python3 tools/compare_motion.py --baseline before/*.csv --candidate after/*.csv
+```
+
+The default process is `com.android.launcher3`. Use the exact process name
+from the CSV with `--process` if it differs. For display frames append
+`--kind display --process /system/bin/surfaceflinger`. The tool compares
+median jank percentages and the median of the per-run p95 frame spans.
+Use the reported ranges to check run-to-run variation. A small difference
+within normal variation is inconclusive. Keep the phone, refresh setting,
+animation scale, workload and starting temperature consistent.
+
 References for this update include Calcite's
 [task notifications](https://github.com/AOSPA/android_frameworks_base/blob/calcite/services/core/java/com/android/server/wm/TaskChangeNotificationController.java),
 [display mode policy](https://github.com/AOSPA/android_frameworks_base/blob/calcite/services/core/java/com/android/server/display/mode/DisplayModeDirector.java),
