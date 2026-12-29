@@ -35,7 +35,8 @@ import java.util.concurrent.TimeUnit;
 public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
     private enum Page {
         HOME("Xiaomi Parts"), CPU("CPU status"), GPU("GPU status"), RAM("ZRAM"),
-        BATTERY("Battery"), TEMP("Temperatures"), ABOUT("About Xiaomi Parts");
+        BATTERY("Battery"), TEMP("Temperatures"), ABOUT("About Xiaomi Parts"),
+        LAB("Touch & Display Lab");
 
         final String title;
         Page(String title) { this.title = title; }
@@ -51,6 +52,7 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
     private final ArrayList<String> labelsShown = new ArrayList<>();
     private final ArrayList<TextView> values = new ArrayList<>();
     private StatusChart chart;
+    private TouchPad pad;
     private Switch master;
     private AppProfiles profiles;
 
@@ -79,6 +81,7 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         frame.addView(scroll, -1, -1);
         if (page == Page.HOME) dashboard();
         if (page == Page.ABOUT) about();
+        if (page == Page.LAB) lab();
     }
 
     private int dp(int n) {
@@ -282,7 +285,9 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         row(R.drawable.parts_battery, Page.BATTERY.title, "Charge, voltage and health",
                 true, false, open(Page.BATTERY));
         row(R.drawable.parts_heat, Page.TEMP.title, "Thermal status and live history",
-                false, true, open(Page.TEMP));
+                false, false, open(Page.TEMP));
+        row(R.drawable.ic_touch, Page.LAB.title, "Test multi-touch and frame timing",
+                false, true, open(Page.LAB));
         section("Maintenance");
         row(R.drawable.parts_speaker, getString(R.string.clear_speaker_title),
                 getString(R.string.clear_speaker_summary), true, true,
@@ -303,6 +308,30 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
                         PartsPalette.blend(card, companion, .12f)});
         gradient.setCornerRadius(dp(28));
         return gradient;
+    }
+
+    private void lab() {
+        TextView tip = text("Slide one or more fingers across the dots. Lift to view the result. "
+                + "Each new gesture starts a fresh test.", 15, secondary);
+        tip.setPadding(dp(6), 0, dp(6), dp(16));
+        body.addView(tip);
+        TextView readings = text("", 16, primary);
+        pad = new TouchPad(this, readings, accent, companion);
+        pad.setBackground(wash());
+        int height = Math.max(160, Math.min(300,
+                getResources().getConfiguration().screenHeightDp / 3));
+        body.addView(pad, -1, dp(height));
+        section("Gesture results");
+        readings.setBackground(shape(card, true, true));
+        readings.setPadding(dp(16), dp(16), dp(16), dp(16));
+        readings.setLineSpacing(dp(6), 1f);
+        body.addView(readings);
+        TextView note = text("Touch rate estimates motion samples delivered to this screen. "
+                + "Frame timing covers this window only. Neither measures hardware input latency.",
+                14, secondary);
+        note.setPadding(dp(6), dp(14), dp(6), dp(18));
+        body.addView(note);
+        row(0, "Clear results", "Discard the current test", true, true, pad::reset);
     }
 
     private void about() {
@@ -326,6 +355,10 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         if (master != null) {
             master.setChecked(ProfileSwitch.enabled(this));
             describeSwitch();
+            return;
+        }
+        if (pad != null) {
+            pad.start(getWindow());
             return;
         }
         if (page == Page.ABOUT) return;
@@ -412,6 +445,7 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
 
     @Override
     protected void onPause() {
+        if (pad != null) pad.stop();
         if (worker != null) worker.shutdownNow();
         worker = null;
         super.onPause();

@@ -110,7 +110,13 @@ final class Readings {
         int mv = data.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
         fields.put("Voltage", mv > 0 ? number(mv / 1000.0, "%.3f V") : UNKNOWN);
         BatteryManager manager = context.getSystemService(BatteryManager.class);
-        fields.put("Current", property(manager, BatteryManager.BATTERY_PROPERTY_CURRENT_NOW, "%.1f mA"));
+        int ua = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+        fields.put("Current", ua == Integer.MIN_VALUE ? UNKNOWN : number(ua / 1000.0, "%+.1f mA"));
+        // Signed net battery flow, not USB input. Cast before multiplying to avoid int overflow.
+        fields.put("Net battery power", ua == Integer.MIN_VALUE || mv <= 0 ? UNKNOWN
+                : number((double) mv * ua / 1e9, "%+.2f W"));
+        int cycles = data.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1);
+        fields.put("Charge cycles", cycles < 0 ? UNKNOWN : Integer.toString(cycles));
         fields.put("Remaining charge", property(manager,
                 BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER, "%.0f mAh"));
         fields.put("Battery health", label(data.getIntExtra(BatteryManager.EXTRA_HEALTH, 0),

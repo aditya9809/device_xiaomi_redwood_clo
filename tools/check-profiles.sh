@@ -14,6 +14,8 @@ out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
 src=parts/src/org/lineageos/settings
 javac -d "$out" "$src/refreshrate/RefreshPolicy.java" "$src/thermal/ThermalPolicy.java" \
+    "$src/MotionSession.java" tests/MotionSessionTest.java \
     tests/RefreshPolicyTest.java tests/ThermalPolicyTest.java
+java -cp "$out" org.lineageos.settings.MotionSessionTest
 java -cp "$out" org.lineageos.settings.refreshrate.RefreshPolicyTest
 java -cp "$out" org.lineageos.settings.thermal.ThermalPolicyTest
