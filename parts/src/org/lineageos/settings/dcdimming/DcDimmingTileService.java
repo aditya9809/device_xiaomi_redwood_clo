@@ -5,6 +5,8 @@
 
 package org.lineageos.settings.dcdimming;
 
+import org.lineageos.settings.ProfileSwitch;
+
 import android.content.ComponentName;
 import android.content.Context;
 import android.service.quicksettings.Tile;
@@ -24,7 +26,7 @@ public class DcDimmingTileService extends TileService {
     @Override
     public void onClick() {
         super.onClick();
-        if (!DcDimmingUtils.isSupported()) {
+        if (ProfileSwitch.safe(this) || !DcDimmingUtils.isSupported()) {
             updateTileUI();
             return;
         }
@@ -39,7 +41,7 @@ public class DcDimmingTileService extends TileService {
             return;
         }
 
-        if (!DcDimmingUtils.isSupported()) {
+        if (ProfileSwitch.safe(this) || !DcDimmingUtils.isSupported()) {
             tile.setState(Tile.STATE_UNAVAILABLE);
         } else {
             tile.setState(DcDimmingUtils.isEnabled(this)

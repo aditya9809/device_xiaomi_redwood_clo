@@ -5,6 +5,8 @@
 
 package org.lineageos.settings.dcdimming;
 
+import org.lineageos.settings.ProfileSwitch;
+
 import android.os.Bundle;
 
 import androidx.preference.Preference;
@@ -26,6 +28,11 @@ public class DcDimmingSettingsFragment extends PreferenceFragment
             return;
         }
 
+        if (ProfileSwitch.safe(getActivity())) {
+            dcDimmingPreference.setEnabled(false);
+            dcDimmingPreference.setSummary("Paused by Xiaomi Parts safe mode");
+            return;
+        }
         boolean supported = DcDimmingUtils.isSupported();
         dcDimmingPreference.setEnabled(supported);
         if (supported) {

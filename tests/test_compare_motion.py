@@ -52,16 +52,24 @@ class Comparison(unittest.TestCase):
             CREATE TABLE process(upid, name);
             INSERT INTO process VALUES (1,'launcher'),(2,'sf');
             CREATE TABLE actual_frame_timeline_slice(
-                upid,surface_frame_token,display_frame_token,ts,dur,jank_type);
+                upid,surface_frame_token,display_frame_token,ts,dur,jank_type,present_type);
             INSERT INTO actual_frame_timeline_slice VALUES
-                (1,7,5,100,10000000,'None'),(1,7,5,100,9000000,'Late'),
-                (2,0,5,100,12000000,'None'),(1,8,6,100,-1,'Late');
+                (1,7,5,100,10000000,'None','On-time Present'),
+                (1,7,5,100,9000000,'Dropped Frame','Dropped Frame'),
+                (1,7,5,100,8500000,'Dropped Frame','Dropped Frame'),
+                (2,0,5,100,12000000,'None','Late Present'),
+                (1,8,6,100,-1,'Late','Late Present');
         """)
         cursor = db.execute((TOOLS / "motion.sql").read_text())
         with self.runs[0].open("w", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow([col[0] for col in cursor.description])
             writer.writerows(cursor)
+        with self.runs[0].open() as stream:
+            results = {r["process_name"]: r for r in csv.DictReader(stream)}
+        self.assertEqual(results["launcher"]["dropped_frames"], "1")
+        self.assertEqual(results["sf"]["late_frames"], "1")
+        self.assertEqual(results["sf"]["dropped_frames"], "0")
         self.assertEqual(motion.read_run(self.runs[0], "launcher", "app"), (100, 10, 1))
         self.assertEqual(motion.read_run(self.runs[0], "sf", "display"), (0, 12, 1))
 

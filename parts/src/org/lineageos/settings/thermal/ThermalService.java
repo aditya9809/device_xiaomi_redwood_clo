@@ -18,9 +18,12 @@ package org.lineageos.settings.thermal;
 
 import org.lineageos.settings.PartsGuard;
 import org.lineageos.settings.ProfileSwitch;
+import org.lineageos.settings.SessionMonitor;
+import org.lineageos.settings.SessionStats;
 import org.lineageos.settings.refreshrate.RefreshUtils;
 
 import android.app.ActivityTaskManager;
+import android.app.KeyguardManager;
 import android.app.Service;
 import android.app.TaskStackListener;
 import android.content.BroadcastReceiver;
@@ -33,6 +36,7 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.PowerManager;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.util.Log;
 
 public class ThermalService extends Service {
@@ -40,6 +44,8 @@ public class ThermalService extends Service {
     private final HandlerThread mThread = new HandlerThread(TAG);
     private Handler mWorker;
     private PowerManager mPower;
+    private KeyguardManager mKeyguard;
+    private final SessionMonitor mSessions = SessionMonitor.INSTANCE;
     private ThermalUtils mUtils;
     private RefreshUtils mRefresh;
     private boolean mOnBattery;
@@ -54,11 +60,14 @@ public class ThermalService extends Service {
     private final Runnable mRefreshDue = this::scheduleUpdate;
 
     private volatile boolean mReceiverRegistered;
-    private volatile boolean mTasksRegistered;
+    private boolean mTasksRegistered; // Access only on the worker.
 
     private final Runnable mUpdate = () -> {
         if (!PartsGuard.run("Thermal update", this::updateProfile)) {
             mTrackTasks = false;
+            setTaskListener(false);
+            mWorker.removeCallbacks(mRefreshDue);
+            mSessions.update(true, false, null, SystemClock.elapsedRealtime());
             restoreDefaults();
         }
     };
@@ -70,13 +79,19 @@ public class ThermalService extends Service {
 
     private void updateProfile() {
         if (mStopped) return;
-        boolean enabled = mReceiverRegistered && mTasksRegistered && ProfileSwitch.enabled(this);
-        boolean interactive = enabled && mPower.isInteractive();
-        boolean saver = !interactive || mPower.isPowerSaveMode();
+        boolean safe = ProfileSwitch.safe(this);
+        boolean screenOn = mPower.isInteractive();
+        boolean awake = mReceiverRegistered && SessionStats.canTrack(
+                screenOn, mKeyguard.isKeyguardLocked(), mPower.isDeviceIdleMode(), safe);
+        boolean enabled = awake && ProfileSwitch.requested(this);
+        boolean saver = !enabled || mPower.isPowerSaveMode();
         boolean thermal = mListening && ThermalPolicy.allowProfiles(
-                interactive, mOnBattery, saver, mThermalClear) && mUtils.hasProfiles();
-        boolean refresh = interactive && !saver && mRefresh.hasProfiles();
-        mTrackTasks = thermal || refresh;
+                enabled, mOnBattery, saver, mThermalClear) && mUtils.hasProfiles();
+        boolean refresh = enabled && !saver && mRefresh.hasProfiles();
+        // Passive game measurements never enable a performance profile.
+        boolean needFocus = thermal || refresh || (awake && mSessions.monitoring());
+        setTaskListener(needFocus);
+        mTrackTasks = needFocus && mTasksRegistered;
         if (thermal != mWasThermalActive) {
             mWasThermalActive = thermal;
             mRetries = 0;
@@ -84,6 +99,7 @@ public class ThermalService extends Service {
 
         // One authoritative query per update. Never infer a package from a task id.
         String pkg = mTrackTasks ? focusedPackage() : null;
+        mSessions.update(screenOn, safe, pkg, SystemClock.elapsedRealtime());
         mWorker.removeCallbacks(mRefreshDue);
         if (!PartsGuard.run("Refresh profile", () -> {
             long wait = mRefresh.setRefreshRate(refresh ? pkg : null);
@@ -97,6 +113,20 @@ public class ThermalService extends Service {
             mRetries = 0;
         } else if (mRetries < 3) {
             mWorker.postDelayed(mRetry, 500L << mRetries++);
+        }
+    }
+
+    private void setTaskListener(boolean wanted) {
+        if (mTasksRegistered == wanted) return;
+        try {
+            if (wanted) {
+                ActivityTaskManager.getService().registerTaskStackListener(mTasks);
+            } else {
+                ActivityTaskManager.getService().unregisterTaskStackListener(mTasks);
+            }
+            mTasksRegistered = wanted;
+        } catch (RemoteException | RuntimeException e) {
+            Log.w(TAG, "Cannot change task listener", e);
         }
     }
 
@@ -134,6 +164,7 @@ public class ThermalService extends Service {
     };
 
     private final PowerManager.OnThermalStatusChangedListener mThermals = status -> {
+        mSessions.thermal(status);
         mThermalClear = status == PowerManager.THERMAL_STATUS_NONE;
         scheduleUpdate();
     };
@@ -142,6 +173,10 @@ public class ThermalService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+                mSessions.battery(intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+                        intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0),
+                        intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE),
+                        intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0);
                 boolean onBattery = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1) == 0
                         && intent.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)
                                 == BatteryManager.BATTERY_HEALTH_GOOD;
@@ -160,6 +195,7 @@ public class ThermalService extends Service {
         mUtils = new ThermalUtils(this);
         mRefresh = new RefreshUtils(this);
         mPower = getSystemService(PowerManager.class);
+        mKeyguard = getSystemService(KeyguardManager.class);
         // All policy changes and sysfs writes are serialized on the same worker.
         try {
             mPower.addThermalStatusListener(mWorker::post, mThermals);
@@ -170,15 +206,11 @@ public class ThermalService extends Service {
         IntentFilter filter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
         filter.addAction(Intent.ACTION_SCREEN_OFF);
         filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        filter.addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
         filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
         mReceiverRegistered = PartsGuard.run("Thermal receiver", () ->
                 registerReceiver(mReceiver, filter, null, mWorker, Context.RECEIVER_NOT_EXPORTED));
-        try {
-            ActivityTaskManager.getService().registerTaskStackListener(mTasks);
-            mTasksRegistered = true;
-        } catch (RemoteException | RuntimeException e) {
-            Log.w(TAG, "Cannot register task listener", e);
-        }
         scheduleUpdate();
     }
 
@@ -195,13 +227,13 @@ public class ThermalService extends Service {
                 Log.w(TAG, "Could not unregister thermal listener", e);
             }
         }
-        try {
-            if (mTasksRegistered) ActivityTaskManager.getService().unregisterTaskStackListener(mTasks);
-        } catch (RemoteException | RuntimeException e) {
-            Log.w(TAG, "Cannot unregister task listener", e);
-        }
         mWorker.removeCallbacksAndMessages(null);
-        mWorker.post(this::restoreDefaults);
+        mWorker.post(() -> {
+            mTrackTasks = false;
+            setTaskListener(false);
+            mSessions.update(true, false, null, SystemClock.elapsedRealtime());
+            restoreDefaults();
+        });
         mThread.quitSafely();
         super.onDestroy();
     }

@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 
 final class AppProfiles {
     private final Activity host;
@@ -38,11 +39,13 @@ final class AppProfiles {
         thermal = new ThermalUtils(host);
     }
 
-    void choose() {
+    void choose() { choose(null); }
+
+    void choose(Consumer<String> game) {
         AlertDialog progress = new AlertDialog.Builder(host).setMessage("Loading apps…").show();
         dialog = progress;
         Future<?> query = loader.submit(() -> {
-            if (!PartsGuard.run("launcher application list", () -> loadApps(progress))) {
+            if (!PartsGuard.run("launcher application list", () -> loadApps(progress, game))) {
                 host.runOnUiThread(() -> {
                     if (!progress.isShowing() || host.isFinishing() || host.isDestroyed()) return;
                     progress.dismiss();
@@ -54,7 +57,7 @@ final class AppProfiles {
         progress.setOnCancelListener(d -> query.cancel(true));
     }
 
-    private void loadApps(AlertDialog progress) {
+    private void loadApps(AlertDialog progress, Consumer<String> game) {
         PackageManager pm = host.getPackageManager();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         // Resolve each app label once. ResolveInfo.DisplayNameComparator reloads
@@ -75,9 +78,13 @@ final class AppProfiles {
         host.runOnUiThread(() -> {
             if (!progress.isShowing() || host.isFinishing() || host.isDestroyed()) return;
             progress.dismiss();
+            String title = game == null ? "App profiles" : "Select a game";
             dialog = new AlertDialog.Builder(host)
-                    .setTitle(labels.length == 0 ? "No launchable apps" : "App profiles")
-                    .setItems(labels, (d, i) -> edit(packages[i], names.get(packages[i])))
+                    .setTitle(labels.length == 0 ? "No launchable apps" : title)
+                    .setItems(labels, (d, i) -> {
+                        if (game == null) edit(packages[i], names.get(packages[i]));
+                        else game.accept(packages[i]);
+                    })
                     .setNegativeButton(android.R.string.cancel, null).show();
         });
     }

@@ -38,8 +38,12 @@ public class BootCompletedReceiver extends BroadcastReceiver {
         if (users == null || !users.isUserUnlocked()) return;
 
         PartsGuard.run("app profiles", () -> ThermalUtils.startService(context));
-        PartsGuard.run("DC dimming", () -> DcDimmingUtils.restore(context));
+        // At boot the panel already has its defaults. Avoid any panel write in safe mode.
+        PartsGuard.run("DC dimming", () -> {
+            if (!ProfileSwitch.safe(context)) DcDimmingUtils.restore(context);
+        });
         PartsGuard.run("HDR override", () -> {
+            if (ProfileSwitch.safe(context)) return;
             DisplayManager dm = context.getSystemService(DisplayManager.class);
             if (dm == null || dm.getDisplay(Display.DEFAULT_DISPLAY) == null) return;
             dm.overrideHdrTypes(Display.DEFAULT_DISPLAY, new int[] {

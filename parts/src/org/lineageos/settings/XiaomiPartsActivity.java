@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package org.lineageos.settings;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -25,6 +26,7 @@ import org.lineageos.settings.dcdimming.DcDimmingUtils;
 import org.lineageos.settings.refreshrate.RefreshActivity;
 import org.lineageos.settings.speaker.ClearSpeakerActivity;
 import org.lineageos.settings.thermal.ThermalSettingsActivity;
+import org.lineageos.settings.thermal.ThermalUtils;
 
 import java.util.ArrayList;
 import java.util.Map;
@@ -36,7 +38,7 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
     private enum Page {
         HOME("Xiaomi Parts"), CPU("CPU status"), GPU("GPU status"), RAM("ZRAM"),
         BATTERY("Battery"), TEMP("Temperatures"), ABOUT("About Xiaomi Parts"),
-        LAB("Touch & Display Lab");
+        LAB("Touch & Display Lab"), SESSIONS("Gaming & idle");
 
         final String title;
         Page(String title) { this.title = title; }
@@ -55,6 +57,8 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
     private TouchPad pad;
     private Switch master;
     private AppProfiles profiles;
+    private TextView gameSummary, idleSummary;
+    private final Runnable refreshReports = this::updateReports;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -82,6 +86,7 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         if (page == Page.HOME) dashboard();
         if (page == Page.ABOUT) about();
         if (page == Page.LAB) lab();
+        if (page == Page.SESSIONS) sessions();
     }
 
     private int dp(int n) {
@@ -253,6 +258,13 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         profileState = text("", 14, primary);
         hero.addView(profileState);
         body.addView(hero);
+        boolean safe = ProfileSwitch.safe(this);
+        master.setEnabled(!safe);
+        boolean systemSafe = getPackageManager().isSafeMode();
+        row(R.drawable.parts_profiles, "Xiaomi Parts safe mode",
+                systemSafe ? "Active until Android exits safe mode"
+                        : safe ? "On  ·  Tap to restore saved settings" : "Off  ·  Pause custom hardware settings",
+                true, true, systemSafe ? null : () -> confirmRecovery(!safe));
         appearance();
         section("Hardware");
         LinearLayout strip = new LinearLayout(this);
@@ -272,9 +284,10 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         row(R.drawable.ic_refresh_tile, getString(R.string.refresh_title),
                 getString(R.string.refresh_summary), true, false,
                 () -> startActivity(new Intent(this, RefreshActivity.class)));
-        boolean supported = DcDimmingUtils.isSupported();
+        boolean supported = !safe && DcDimmingUtils.isSupported();
         row(R.drawable.ic_dc_dimming, getString(R.string.dc_dimming_title),
-                getString(supported ? R.string.dc_dimming_summary : R.string.xiaomi_parts_dc_unavailable),
+                safe ? "Paused by safe mode" : getString(supported
+                        ? R.string.dc_dimming_summary : R.string.xiaomi_parts_dc_unavailable),
                 false, false, supported ? () -> startActivity(new Intent(this, DcDimmingActivity.class)) : null);
         android.view.Display.Mode mode = getDisplay().getMode();
         row(R.drawable.parts_screen, "Display settings",
@@ -287,7 +300,9 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         row(R.drawable.parts_heat, Page.TEMP.title, "Thermal status and live history",
                 false, false, open(Page.TEMP));
         row(R.drawable.ic_touch, Page.LAB.title, "Test multi-touch and frame timing",
-                false, true, open(Page.LAB));
+                false, false, open(Page.LAB));
+        row(R.drawable.ic_thermal_gaming, Page.SESSIONS.title,
+                "Game sessions and screen-off battery use", false, true, open(Page.SESSIONS));
         section("Maintenance");
         row(R.drawable.parts_speaker, getString(R.string.clear_speaker_title),
                 getString(R.string.clear_speaker_summary), true, true,
@@ -298,6 +313,10 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
     }
 
     private void describeSwitch() {
+        if (ProfileSwitch.safe(this)) {
+            profileState.setText("Safe mode  ·  Saved choices are paused");
+            return;
+        }
         profileState.setText(master.isChecked() ? "Active  ·  Thermal, touch and refresh rate"
                 : "Paused  ·  Your settings are saved");
     }
@@ -308,6 +327,70 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
                         PartsPalette.blend(card, companion, .12f)});
         gradient.setCornerRadius(dp(28));
         return gradient;
+    }
+
+    private void confirmRecovery(boolean enter) {
+        new AlertDialog.Builder(this)
+                .setTitle(enter ? "Enable safe mode?" : "Resume Xiaomi Parts?")
+                .setMessage(enter
+                        ? "Pause app profiles, DC dimming and both tiles. Session reports will clear. "
+                          + "Your saved choices stay intact. Restart to skip the HDR override at boot."
+                        : "Resume your saved choices. The boot HDR override resumes after a restart.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(enter ? "Enable" : "Resume", (dialog, which) -> {
+                    ProfileSwitch.setSafe(this, enter);
+                    recreate();
+                }).show();
+    }
+
+    private TextView reportCard() {
+        TextView report = text("", 16, primary);
+        report.setPadding(dp(18), dp(18), dp(18), dp(18));
+        report.setBackground(wash());
+        report.setLineSpacing(dp(6), 1f);
+        body.addView(report);
+        return report;
+    }
+
+    private void sessions() {
+        profiles = new AppProfiles(this);
+        if (ProfileSwitch.safe(this)) {
+            row(0, "Safe mode is active", "Exit safe mode to collect session reports.",
+                    true, true, null);
+            return;
+        }
+        section("Gaming diagnostics");
+        gameSummary = reportCard();
+        row(R.drawable.ic_thermal_gaming, "Select a game",
+                "Track the next foreground session without changing its profile",
+                true, false, () -> profiles.choose(pkg -> {
+                    SessionMonitor.INSTANCE.select(pkg);
+                    ThermalUtils.startService(this);
+                    updateReports();
+                }));
+        row(0, "Stop and clear", "Forget the selected game and both reports",
+                false, true, () -> {
+                    SessionMonitor.INSTANCE.clear();
+                    ThermalUtils.startService(this);
+                    updateReports();
+                });
+        section("Smart idle");
+        idleSummary = reportCard();
+        TextView note = text("App monitoring pauses while locked, asleep or in Doze. "
+                + "Only the last game session and screen-off interval stay in memory. "
+                + "Battery and thermal readings are sampled from Android events. "
+                + "Use a Perfetto trace for game frame drops.", 14, secondary);
+        note.setPadding(dp(8), dp(16), dp(8), dp(16));
+        body.addView(note);
+    }
+
+    private void updateReports() {
+        if (gameSummary == null) return;
+        SessionMonitor sessions = SessionMonitor.INSTANCE;
+        String pkg = sessions.selected();
+        gameSummary.setText((pkg == null ? "" : pkg + "\n")
+                + sessions.gameReport(android.os.SystemClock.elapsedRealtime()));
+        idleSummary.setText(sessions.idleReport());
     }
 
     private void lab() {
@@ -359,6 +442,12 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         }
         if (pad != null) {
             pad.start(getWindow());
+            return;
+        }
+        if (page == Page.SESSIONS) {
+            updateReports();
+            // The focus notification can reach the service just after onResume.
+            body.postDelayed(refreshReports, 350);
             return;
         }
         if (page == Page.ABOUT) return;
@@ -445,6 +534,7 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
 
     @Override
     protected void onPause() {
+        body.removeCallbacks(refreshReports);
         if (pad != null) pad.stop();
         if (worker != null) worker.shutdownNow();
         worker = null;
