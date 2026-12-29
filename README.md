@@ -8,7 +8,7 @@ This is a source candidate. Keep this branch paired with its own kernel,
 DTBO, boot images, modules and firmware. The two branches now use the same
 Xiaomi Parts dashboard and profile logic. No CPU, GPU, charging, SELinux
 or thermal limits were raised. Use the build wrapper below for the matching
-Quickstep patch. It runs both Java policy suites before changing Launcher3.
+Quickstep patch. It runs the Java policy and gesture tests before changing Launcher3.
 
 - A focus gain triggers a fresh foreground query. The delayed stack callback
   still handles changes inside a task. Refresh and thermal profiles share
@@ -164,6 +164,18 @@ Under **Manage profiles**, choose a launcher app, select its refresh cap and
 thermal profile, then save. Games and Performance open touch tuning when
 all three touch nodes are writable. Reset clears that app's touch preferences
 and returns it to balanced cooling and the system refresh policy.
+
+Open **Device status → Touch & Display Lab** and move continuously on the
+dot grid. Each gesture measures delivered motion samples including batched
+history, peak simultaneous contacts, the reported display rate and window
+frame deadlines. Long stationary gaps are excluded. Results clear when the
+page pauses. No input is recorded outside the pad. Use Perfetto for launcher
+or system measurements. These numbers cannot certify panel polling frequency.
+
+The **Battery** page shows charge cycles when reported and estimates net
+battery watts from voltage and signed current. Positive means charging and
+negative means discharging under Android's sign convention. Device power
+consumption and conversion losses affect the result.
 
 Tap a swatch under **Accent colour** to choose Sage (default), Terracotta,
 Honey, Dusty rose, Orchid or Wallpaper. The last swatch follows Android's
