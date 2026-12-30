@@ -10,6 +10,7 @@ import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.net.ConnectivityManager;
 import android.net.NetworkCapabilities;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.widget.TextView;
@@ -94,11 +95,15 @@ final class HardwareChecks implements SensorEventListener {
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
 
-    void vibrate() {
-        if (!PartsGuard.run("haptic test", () -> {
+    void haptic(int style) {
+        if (!PartsGuard.run("haptic preview", () -> {
             Vibrator vibrator = host.getSystemService(Vibrator.class);
             if (vibrator == null || !vibrator.hasVibrator()) throw new IllegalStateException();
-            vibrator.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE));
+            int effect = style == 0 ? VibrationEffect.EFFECT_TICK
+                    : style == 1 ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_HEAVY_CLICK;
+            VibrationEffect preview = VibrationEffect.createPredefined(effect);
+            vibrator.vibrate(preview,
+                    VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH));
         })) unavailable();
     }
 

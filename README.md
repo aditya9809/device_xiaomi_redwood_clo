@@ -201,8 +201,12 @@ Turning history off deletes those records. Safe mode pauses collection.
   matching display rates. Only the baseline counts and rate persist.
 - **Hardware checks** shows motion, light, proximity and Android network
   status. Sensors stop on pause. Test the current media output with a short
-  beep or trigger one haptic pulse. The network check makes no outbound
-  request. Wi-Fi and Bluetooth open their system settings.
+  beep. Haptic previews offer a soft tick, balanced click and firm click via
+  Android's predefined touch effects, so the vibrator HAL can choose its
+  supported rendering. Short key, long-press, double-click and clock ticks
+  use tuned framework patterns. Vibration intensity remains user-adjustable
+  in Android settings. The network check makes no outbound request. Wi-Fi
+  and Bluetooth open their system settings.
 - **Back up profiles** exports per-app cooling, touch and refresh settings
   as plain text including package names. Choose a trusted destination.
   **Restore profiles** validates format, size (64 KiB), ranges, duplicates

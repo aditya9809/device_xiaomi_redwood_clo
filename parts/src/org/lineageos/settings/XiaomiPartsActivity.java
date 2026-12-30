@@ -419,7 +419,12 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         row(R.drawable.parts_speaker, "Play test tone",
                 "Short beep on the media output. Disconnect headphones to test the speaker.",
                 true, false, checks::beep);
-        row(0, "Test vibration", "One short pulse", false, true, checks::vibrate);
+        row(0, "Soft tick", "A crisp, low intensity selection feel", false, false,
+                () -> checks.haptic(0));
+        row(0, "Balanced click", "A clear everyday confirmation", false, false,
+                () -> checks.haptic(1));
+        row(0, "Firm click", "A stronger deliberate confirmation", false, true,
+                () -> checks.haptic(2));
     }
 
     private void systemSettings(String action) {
