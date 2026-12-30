@@ -83,7 +83,12 @@ public final class ThermalUtils {
 
     // A null package always restores the vendor normal scene.
     boolean setThermalProfile(String packageName) {
-        int mode = packageName == null ? STATE_DEFAULT : getStateForPackage(packageName);
+        return setThermalProfile(packageName, false);
+    }
+
+    boolean setThermalProfile(String packageName, boolean temporary) {
+        int mode = packageName == null ? STATE_DEFAULT
+                : temporary ? STATE_GAMING : getStateForPackage(packageName);
         String scene = ThermalPolicy.scene(mode);
         if (!scene.equals(mAppliedScene)) {
             mAppliedScene = FileUtils.writeLine(THERMAL_SCONFIG, scene) ? scene : null;

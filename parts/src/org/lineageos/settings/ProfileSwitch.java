@@ -25,10 +25,27 @@ public final class ProfileSwitch {
         }
     }
 
+    static long acknowledged(Context context) {
+        return context.getSharedPreferences(SAFETY, 0).getLong("acknowledged", 0);
+    }
+
+    static boolean recovered(Context context) {
+        return context.getSharedPreferences(SAFETY, 0).getBoolean("recovered", false);
+    }
+
+    static void recover(Context context) {
+        context.getSharedPreferences(SAFETY, 0).edit().putBoolean("safe", true)
+                .putBoolean("recovered", true).apply();
+    }
+
     static void setSafe(Context context, boolean safe) {
         context.getSharedPreferences(SAFETY, Context.MODE_PRIVATE)
-                .edit().putBoolean("safe", safe).apply();
-        if (safe) SessionMonitor.INSTANCE.clear();
+                .edit().putBoolean("safe", safe).remove("recovered")
+                .putLong("acknowledged", System.currentTimeMillis()).apply();
+        if (safe) {
+            SessionMonitor.INSTANCE.clear();
+            ReportStore.pause();
+        }
         ThermalUtils.startService(context);
         PartsGuard.run("DC recovery", () -> DcDimmingUtils.restore(context));
         PartsGuard.run("DC tile", () -> DcDimmingTileService.updateTile(context));

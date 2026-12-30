@@ -76,6 +76,22 @@ public final class RefreshUtils {
         return mPolicy;
     }
 
+    public String describe(String pkg) {
+        int peak = policy().peak(pkg);
+        return peak == 0 ? "System refresh policy" : "Saved cap " + peak + " Hz";
+    }
+
+    public static synchronized boolean adaptive(Context context) {
+        SortedSet<Integer> modes = supportedRates(context);
+        if (modes.size() < 2) return false;
+        RefreshPolicy.Range target = new RefreshPolicy.Range(modes.first(), modes.last());
+        apply(context, read(context), target);
+        RefreshPolicy.Range current = read(context);
+        if (current.min != target.min || current.peak != target.peak) return false;
+        new RefreshUtils(context).forgetOverride();
+        return true;
+    }
+
     public boolean hasProfiles() {
         return !policy().isEmpty();
     }

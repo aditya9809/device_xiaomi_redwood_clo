@@ -28,10 +28,39 @@ final class TouchPad extends View implements Window.OnFrameMetricsAvailableListe
     private MotionSession session = new MotionSession();
     private Window window;
     private float refresh;
+    private final TouchGrid heat = new TouchGrid();
+    private final android.content.SharedPreferences baseline;
+
+    void baseline(boolean save) {
+        if (save && (session.active || session.frames < 30 || session.missing > 0 || refresh <= 0)) {
+            android.widget.Toast.makeText(getContext(),
+                    "Finish a longer gesture with at least 30 frames and no missing reports",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.content.SharedPreferences.Editor prefs = baseline.edit().clear();
+        if (save) prefs.putInt("rate", Math.round(refresh))
+                .putInt("frames", session.frames).putInt("late", session.overBudget);
+        prefs.apply();
+        showResults();
+    }
+
+    private String compare() {
+        int frames = baseline.getInt("frames", 0);
+        if (frames <= 0) return "";
+        int rate = baseline.getInt("rate", 0);
+        double saved = 100.0 * baseline.getInt("late", 0) / frames;
+        String label = String.format(Locale.getDefault(), "\nBaseline   %.1f%% over budget at %d Hz", saved, rate);
+        if (session.active || session.frames < 30 || session.missing > 0) return label;
+        if (rate != Math.round(refresh)) return label + "\nMatch display rates to compare.";
+        return label + String.format(Locale.getDefault(), "\nChange   %+.1f percentage points",
+                100.0 * session.overBudget / session.frames - saved);
+    }
 
     TouchPad(Context context, TextView result, int accent, int companion) {
         super(context);
         this.result = result;
+        baseline = context.getSharedPreferences("parts_motion_reference", Context.MODE_PRIVATE);
         this.accent = accent;
         this.companion = companion;
         unit = getResources().getDisplayMetrics().density;
@@ -65,6 +94,7 @@ final class TouchPad extends View implements Window.OnFrameMetricsAvailableListe
 
     void reset() {
         session = new MotionSession();
+        heat.clear();
         java.util.Arrays.fill(points, 0f);
         count = 0;
         refresh = 0;
@@ -109,6 +139,9 @@ final class TouchPad extends View implements Window.OnFrameMetricsAvailableListe
         if (action == MotionEvent.ACTION_MOVE) {
             for (int i = 0; i < event.getHistorySize(); i++) {
                 session.sample(event.getHistoricalEventTimeNanos(i));
+                for (int p = 0; p < event.getPointerCount(); p++) {
+                    heat.add(event.getHistoricalX(p, i), event.getHistoricalY(p, i), getWidth(), getHeight());
+                }
             }
             session.sample(event.getEventTimeNanos());
         }
@@ -116,6 +149,7 @@ final class TouchPad extends View implements Window.OnFrameMetricsAvailableListe
         count = 0;
         for (int i = 0; i < event.getPointerCount() && count < points.length; i++) {
             if (action == MotionEvent.ACTION_POINTER_UP && i == event.getActionIndex()) continue;
+            heat.add(event.getX(i), event.getY(i), getWidth(), getHeight());
             points[count++] = event.getX(i);
             points[count++] = event.getY(i);
         }
@@ -146,7 +180,8 @@ final class TouchPad extends View implements Window.OnFrameMetricsAvailableListe
         result.setText("Display   " + (refresh > 0 ? Math.round(refresh) + " Hz" : "Unavailable")
                 + "    ·    Peak touches   " + session.peakTouches
                 + "\nTouch events   " + hz + "\n" + timing
-                + (session.missing > 0 ? "\nMissing frame reports   " + session.missing : ""));
+                + (session.missing > 0 ? "\nMissing frame reports   " + session.missing : "")
+                + "\nCoverage   " + heat.covered + " / " + heat.hits.length + " cells" + compare());
     }
 
     @Override
@@ -154,10 +189,14 @@ final class TouchPad extends View implements Window.OnFrameMetricsAvailableListe
         super.onDraw(canvas);
         paint.setColor(accent);
         paint.setStyle(Paint.Style.FILL);
-        paint.setAlpha(85);
-        float step = 24 * unit;
-        for (float x = step; x < getWidth(); x += step) {
-            for (float y = step; y < getHeight(); y += step) canvas.drawCircle(x, y, unit, paint);
+        float w = (float) getWidth() / TouchGrid.COLS;
+        float h = (float) getHeight() / TouchGrid.ROWS;
+        for (int i = 0; i < heat.hits.length; i++) {
+            float x = (i % TouchGrid.COLS + .5f) * w;
+            float y = (i / TouchGrid.COLS + .5f) * h;
+            int hits = heat.hits[i];
+            paint.setAlpha(hits == 0 ? 90 : 65 + 14 * hits);
+            canvas.drawCircle(x, y, hits == 0 ? unit : Math.min(w, h) * .39f, paint);
         }
         for (int i = 0; i < count; i += 2) {
             paint.setColor(i % 4 == 0 ? accent : companion);

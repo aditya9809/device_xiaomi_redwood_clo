@@ -61,7 +61,7 @@ public class SeekBarPreference extends RestrictedPreference
                 com.android.internal.R.styleable.SeekBarPreference, defStyleAttr, defStyleRes);
         final int layoutResId = a.getResourceId(
                 com.android.internal.R.styleable.SeekBarPreference_layout,
-                com.android.internal.R.layout.preference_widget_seekbar);
+                R.layout.preference_slider);
         a.recycle();
 
         setLayoutResource(layoutResId);
@@ -83,8 +83,8 @@ public class SeekBarPreference extends RestrictedPreference
     public void onBindViewHolder(PreferenceViewHolder view) {
         super.onBindViewHolder(view);
 
-        mIconView = (ImageView) view.findViewById(R.id.icon);
-        if (mIcon != null) {
+        mIconView = (ImageView) view.findViewById(android.R.id.icon);
+        if (mIcon != null && mIconView != null) {
             mIconView.setImageDrawable(mIcon);
         }
 

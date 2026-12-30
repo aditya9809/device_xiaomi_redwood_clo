@@ -150,6 +150,75 @@ thermal profile, then save. Games and Performance open touch tuning when
 all three touch nodes are writable. Reset clears that app's touch preferences
 and returns it to balanced cooling and the system refresh policy.
 
+### Daily report and battery protection
+
+Open **Device status → Daily report**. History is off by default. Enabling
+it stores up to seven local calendar days of totals and the last seven
+completed plug-ins within that window. The report uses existing battery,
+screen and thermal events. It adds no wake alarms or background polling.
+No app names, identifiers or raw touch positions go into the report.
+Turning history off deletes those records. Safe mode pauses collection.
+
+- **Observed loss** sums drops in unplugged battery percentage. It can
+  exceed 100 points across multiple charge cycles. Missing events, gauge
+  rounding and restarts can affect coverage.
+- **Screen off** counts uninterrupted unplugged periods of at least one
+  minute with known endpoints. **Overnight** is the subset lasting three
+  hours or more with at least two hours between midnight and 7 am. Completed
+  sessions count on the local date they end.
+- **Gaming** includes selected games only. **Plugged in** includes pauses
+  and time spent full. Peak net watts are samples of positive battery current
+  times voltage. Adapter output can be higher.
+- Tips appear after at least moderate throttling, a battery reading of 40 °C
+  on external power or overnight loss of two points per hour. These are
+  display rules and never change driver limits.
+- **Charging limit** is available to the primary user when the ROM exposes
+  [Calcite charging control](https://github.com/AOSPA/android_frameworks_base/blob/calcite/core/java/com/android/internal/lineage/health/HealthInterface.java).
+  Choosing 80, 85, 90 or 95 percent replaces any active system schedule.
+  The app checks the saved setting and attempts to restore prior values on
+  failure. Use **Turn off the limit** to disable it. To resume a previous
+  schedule, select that schedule again in system settings. The system owns
+  charge control across reboots and Xiaomi Parts safe mode. Confirm actual
+  pause and resume with the device and charger before relying on it.
+
+### Display, diagnostics and backups
+
+- The home meters update every five seconds while visible. **AMOLED black**
+  changes the dashboard and detail backgrounds in dark mode. **Use adaptive
+  refresh** selects the panel's supported range after confirmation. Android
+  handles touch, idle and content detection. Per-app caps can still apply.
+  Xiaomi Parts releases its per-app refresh requests during thermal stress.
+- **Gaming & idle → Games profile for one session** arms the vendor Games
+  scene for the chosen app. It respects the profile switch, thermal state,
+  battery health, external power and Battery Saver. Changing focus, locking
+  or losing the foreground task ends the session. It never edits the saved
+  profile. The report shows the last policy decision. A requested cap does
+  not measure a game's actual FPS.
+- In **Touch & Display Lab**, sweep across the pad to fill the coverage
+  grid. Untouched cells alone cannot diagnose a faulty panel. Save a
+  baseline after a sustained gesture and repeat under similar conditions.
+  Comparison requires at least 30 reported frames, no missing reports and
+  matching display rates. Only the baseline counts and rate persist.
+- **Hardware checks** shows motion, light, proximity and Android network
+  status. Sensors stop on pause. Test the current media output with a short
+  beep or trigger one haptic pulse. The network check makes no outbound
+  request. Wi-Fi and Bluetooth open their system settings.
+- **Back up profiles** exports per-app cooling, touch and refresh settings
+  as plain text including package names. Choose a trusted destination.
+  **Restore profiles** validates format, size (64 KiB), ranges, duplicates
+  and supported refresh modes before asking to replace existing profiles.
+  It leaves master switches, reports, system settings and safe mode alone.
+- If Android reports three crashes or ANRs of this app process within ten
+  minutes, Xiaomi Parts starts in safe mode. Low-memory exits and unrelated
+  system processes are excluded. Review the settings and tap **Resume**
+  to acknowledge the failures. This depends on Android exit history.
+
+For device testing, build with `m XiaomiParts` on each branch. Verify a
+suspend/resume cycle, an interrupted gaming session, limit changes with
+unplug/replug, a backup round trip, refusal of damaged files and history
+deletion. Test recovery with a disposable debug build. Keep the same
+firmware and environmental conditions for performance comparisons.
+
 ### Recovery, idle and gaming
 
 **Xiaomi Parts safe mode** pauses app overrides, suspends saved DC dimming,
@@ -170,8 +239,8 @@ page. The last uninterrupted foreground session shows elapsed time, start
 and end battery percentage, peak reported battery temperature and highest
 Android thermal status. The selection continues until cleared or the process
 exits. The game does not need a performance profile. System events may miss
-short peaks. External power is flagged when observed. Results stay in memory.
-**Stop and clear** clears both reports and stops monitoring the selected app.
+short peaks. External power is flagged when observed. Session details stay in memory. Daily totals are optional.
+**Stop and clear** clears the two session reports and stops game monitoring.
 Automatic idle detection continues.
 
 For game frame diagnostics use an authorized test phone and run
@@ -188,7 +257,7 @@ profiles resume correctly when leaving safe mode.
 Open **Device status → Touch & Display Lab** and move continuously on the
 dot grid. Each gesture measures delivered motion samples including batched
 history, peak simultaneous contacts, the reported display rate and window
-frame deadlines. Long stationary gaps are excluded. Results clear when the
+frame deadlines. Long stationary gaps are excluded. The current gesture and map clear when the
 page pauses. No input is recorded outside the pad. Use Perfetto for launcher
 or system measurements. These numbers cannot certify panel polling frequency.
 
@@ -198,7 +267,7 @@ negative means discharging under Android's sign convention. Device power
 consumption and conversion losses affect the result.
 
 Tap a swatch under **Accent colour** to choose Sage (default), Terracotta,
-Honey, Dusty rose, Orchid or Wallpaper. The last swatch follows Android's
+Honey, Champagne, Lavender, Dusty rose, Orchid or Wallpaper. The last swatch follows Android's
 wallpaper accent and uses Sage for blue tones. Your selection persists
 across restarts and adapts to light and dark mode. Native dialogs and
 linked system pages retain Android's theme.

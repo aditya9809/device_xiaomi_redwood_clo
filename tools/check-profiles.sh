@@ -15,9 +15,13 @@ trap 'rm -rf -- "$out"' EXIT
 src=parts/src/org/lineageos/settings
 javac -d "$out" "$src/refreshrate/RefreshPolicy.java" "$src/thermal/ThermalPolicy.java" \
     "$src/SessionStats.java" "$src/SessionMonitor.java" tests/SessionMonitorTest.java \
+    "$src/ChargePolicy.java" tests/ChargePolicyTest.java \
+    "$src"/{RecoveryPolicy,ReportBook,ProfileFormat,TouchGrid}.java tests/DailyTest.java \
     "$src/MotionSession.java" tests/MotionSessionTest.java \
     tests/RefreshPolicyTest.java tests/ThermalPolicyTest.java
 java -cp "$out" org.lineageos.settings.MotionSessionTest
 java -cp "$out" org.lineageos.settings.SessionMonitorTest
+java -cp "$out" org.lineageos.settings.DailyTest
+java -cp "$out" org.lineageos.settings.ChargePolicyTest
 java -cp "$out" org.lineageos.settings.refreshrate.RefreshPolicyTest
 java -cp "$out" org.lineageos.settings.thermal.ThermalPolicyTest
