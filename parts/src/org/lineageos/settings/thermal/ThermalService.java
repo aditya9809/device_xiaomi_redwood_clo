@@ -18,6 +18,7 @@ package org.lineageos.settings.thermal;
 
 import org.lineageos.settings.PartsGuard;
 import org.lineageos.settings.ProfileSwitch;
+import org.lineageos.settings.ReportStore;
 import org.lineageos.settings.SessionMonitor;
 import org.lineageos.settings.SessionStats;
 import org.lineageos.settings.refreshrate.RefreshUtils;
@@ -85,9 +86,11 @@ public class ThermalService extends Service {
                 screenOn, mKeyguard.isKeyguardLocked(), mPower.isDeviceIdleMode(), safe);
         boolean enabled = awake && ProfileSwitch.requested(this);
         boolean saver = !enabled || mPower.isPowerSaveMode();
-        boolean thermal = mListening && ThermalPolicy.allowProfiles(
-                enabled, mOnBattery, saver, mThermalClear) && mUtils.hasProfiles();
-        boolean refresh = enabled && !saver && mRefresh.hasProfiles();
+        boolean allowed = mListening && ThermalPolicy.allowProfiles(
+                enabled, mOnBattery, saver, mThermalClear);
+        boolean savedThermal = allowed && mUtils.hasProfiles();
+        boolean thermal = savedThermal || (allowed && mSessions.armed());
+        boolean refresh = enabled && !saver && mListening && mThermalClear && mRefresh.hasProfiles();
         // Passive game measurements never enable a performance profile.
         boolean needFocus = thermal || refresh || (awake && mSessions.monitoring());
         setTaskListener(needFocus);
@@ -100,6 +103,11 @@ public class ThermalService extends Service {
         // One authoritative query per update. Never infer a package from a task id.
         String pkg = mTrackTasks ? focusedPackage() : null;
         mSessions.update(screenOn, safe, pkg, SystemClock.elapsedRealtime());
+        boolean temporary = mSessions.temporary(pkg);
+        if (needFocus && !mSessions.monitoring() && !refresh && !savedThermal) {
+            mTrackTasks = false;
+            setTaskListener(false);
+        }
         mWorker.removeCallbacks(mRefreshDue);
         if (!PartsGuard.run("Refresh profile", () -> {
             long wait = mRefresh.setRefreshRate(refresh ? pkg : null);
@@ -109,7 +117,17 @@ public class ThermalService extends Service {
             PartsGuard.run("Refresh restore", () -> mRefresh.setRefreshRate(null));
         }
         mWorker.removeCallbacks(mRetry);
-        if (mUtils.setThermalProfile(thermal ? pkg : null)) {
+        boolean applied = mUtils.setThermalProfile(thermal ? pkg : null, temporary);
+        if (pkg != null && pkg.equals(mSessions.selected()) && mSessions.monitoring()) {
+            String policy = !enabled ? "Profiles paused" : saver ? "Battery Saver active"
+                    : !mListening || !mThermalClear ? "Thermal protection active or unavailable"
+                    : !mOnBattery ? "Cooling profile paused on power or unknown battery health"
+                    : !applied ? "Cooling profile unavailable"
+                    : temporary ? "Temporary Games profile requested" : "Normal profile policy";
+            mSessions.explain(pkg, policy + "  ·  " + (refresh
+                    ? mRefresh.describe(pkg) : "System refresh policy"));
+        }
+        if (applied) {
             mRetries = 0;
         } else if (mRetries < 3) {
             mWorker.postDelayed(mRetry, 500L << mRetries++);
@@ -173,6 +191,7 @@ public class ThermalService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())) {
+                PartsGuard.run("charging history", () -> ReportStore.battery(context, intent));
                 mSessions.battery(intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
                         intent.getIntExtra(BatteryManager.EXTRA_SCALE, 0),
                         intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE),
@@ -190,6 +209,8 @@ public class ThermalService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        mSessions.listen((game, stats, now) -> PartsGuard.run("daily report",
+                () -> ReportStore.completed(getApplicationContext(), game, stats, now)));
         mThread.start();
         mWorker = new Handler(mThread.getLooper());
         mUtils = new ThermalUtils(this);
@@ -217,6 +238,8 @@ public class ThermalService extends Service {
     @Override
     public void onDestroy() {
         mStopped = true;
+        mSessions.listen(null);
+        ReportStore.pause();
         if (mReceiverRegistered) {
             PartsGuard.run("receiver cleanup", () -> unregisterReceiver(mReceiver));
         }

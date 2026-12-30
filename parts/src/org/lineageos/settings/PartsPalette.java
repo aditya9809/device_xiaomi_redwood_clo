@@ -9,6 +9,8 @@ enum PartsPalette {
     SAGE("Sage", 0xff396348, 0xffb0d8ae),
     CLAY("Terracotta", 0xff95412c, 0xffffb299),
     HONEY("Honey", 0xff815606, 0xfff4cd83),
+    GOLD("Champagne", 0xff785524, 0xffefd5aa),
+    LAVENDER("Lavender", 0xff764a80, 0xffdfc3ed),
     ROSE("Dusty rose", 0xff963d60, 0xfff3aec9),
     IRIS("Orchid", 0xff783e87, 0xffe6b3ee),
     SYSTEM("Wallpaper", 0, 0);
@@ -34,6 +36,14 @@ enum PartsPalette {
 
     void select(Context context) {
         context.getSharedPreferences(FILE, 0).edit().putString(KEY, name()).apply();
+    }
+
+    static boolean amoled(Context context) {
+        return context.getSharedPreferences(FILE, 0).getBoolean("amoled", false);
+    }
+
+    static void setAmoled(Context context, boolean enabled) {
+        context.getSharedPreferences(FILE, 0).edit().putBoolean("amoled", enabled).apply();
     }
 
     static boolean night(Context context) {
