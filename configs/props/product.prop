@@ -22,7 +22,7 @@ ro.lmk.swap_compression_ratio=3
 ro.lmk.lowmem_min_oom_score=951
 
 # Maintainer
-ro.aospa.maintainer=Suvojeet Sengupta
+ro.aospa.maintainer=Aditya
 
 # 5G NSA: the modem never reports EN-DC, keep NR on the cell it was seen on
 ro.telephony.sticky_nr_anchor=true
