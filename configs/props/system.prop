@@ -53,7 +53,7 @@ persist.radio.is_vonr_enabled_1=true
 persist.vendor.vonr_setting_support=1
 
 # Maintainer, shown in About phone and Android version
-ro.aospa.maintainer=Suvojeet Sengupta
+ro.aospa.maintainer=Aditya
 
 # Logging: redwood has no satellite modem, and the link bandwidth
 # estimator logs a traffic poll every second

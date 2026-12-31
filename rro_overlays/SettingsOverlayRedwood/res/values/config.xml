@@ -16,7 +16,7 @@
 
 <resources>
     <!-- PenguinOS: maintainer shown in About phone -->
-    <string name="penguin_maintainer" translatable="false">Suvojeet Sengupta</string>
+    <string name="penguin_maintainer" translatable="false">Aditya</string>
 
     <!-- PenguinOS: SoC Model in Model and hardware -->
     <string name="config_device_soc_name" translatable="false">Qualcomm Snapdragon 778G 5G</string>
