@@ -76,7 +76,7 @@ A passing userdebug build cannot establish release compatibility.
 ## V8 experimental kernel migration
 
 Based on V7 (b432e26). This branch pairs Android 17 userspace with Suvkernel
-5.0 build 95 **noroot**. Use the complete matched prebuilt set. Never combine
+5.0 build 106 **noroot**. Use the complete matched prebuilt set. Never combine
 boot, vendor_boot, DTBO or modules from different builds. Keep a backup and
 a complete working image set for recovery. The 6.18 branch remains separate.
 
@@ -93,8 +93,8 @@ Qualcomm QSSI checkout. No full ROM build or phone test has been completed here.
 
 Based on [Suvojeet Sengupta's clo-6.12 tree](https://github.com/suvojeet-sengupta/device_xiaomi_redwood/tree/3a1a5bb617413427afaa4fa3ab0680b1047c834b)
 with selected [6.18 changes](https://github.com/suvojeet-sengupta/device_xiaomi_redwood_clo/tree/6.18)
-retaining original authorship. The pinned [Suvkernel prebuilt](https://github.com/Suvkernel/device_xiaomi_redwood-kernel-7.3/tree/001e8bf6379add4c498c3e382a47e5a5a8bc821c)
-provides Linux 7.3.6-android18-Suvkernel, headers, DTB, DTBO and vendor ramdisk modules.
+retaining original authorship. The pinned [Suvkernel prebuilt](https://github.com/Suvkernel/device_xiaomi_redwood-kernel-7.3/tree/c6c36e20e81fc008828b151fa15aac85400183fb)
+provides Linux 7.3.11-android18-Suvkernel, headers, DTB, DTBO and vendor ramdisk modules.
 [Kernel source](https://github.com/Suvkernel/redwood-7.3-kernel) is maintained separately.
 The matching [modules source](https://github.com/Suvkernel/redwood-7.3-modules/tree/a069756) is recorded in build-info.txt.
 The patches project uses the shared clo-6.12 branch inherited from V7.
