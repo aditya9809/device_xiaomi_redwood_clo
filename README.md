@@ -504,3 +504,15 @@ registration succeeded. Confirm SELinux access to rename files and directories,
 check both SIM slots, IMS calls and mobile data after clean boot and OTA.
 Compare runtime reports before and after screen-off idle and Battery Saver.
 A build and on-device validation remain required.
+
+## Soft activation taps on AOSPA Calcite
+
+From the synced ROM root, run `bash device/xiaomi/redwood/tools/build-with-motion.sh -t userdebug`.
+The wrapper temporarily patches Launcher3 and frameworks/base. It recognizes
+clean Calcite sources and the earlier 1.2-second gesture patches. It restores
+the previous source on exit, so use the wrapper for each build.
+
+Circle to Search stays silent during the hold and requests a single tick at
+0.35 scale on invocation, falling back to Android's predefined tick. The
+power button requests a system clock tick on Assistant gesture completion.
+Actual strength depends on the vibrator HAL and user settings.

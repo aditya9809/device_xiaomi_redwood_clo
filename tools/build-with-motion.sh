@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Invoke from a synced AOSPA root. Only touch Launcher3 for this build.
+# Invoke from a synced AOSPA root. Apply motion and gesture feedback for this build.
 set -euo pipefail
 tools=$(cd "$(dirname "$0")" && pwd)
 patch="$tools/launcher-motion.patch"
@@ -30,4 +30,4 @@ else
     apply
     trap cleanup EXIT
 fi
-./rom-build.sh redwood "$@"
+bash "$tools/haptics/with-soft-taps.sh" ./rom-build.sh redwood "$@"
