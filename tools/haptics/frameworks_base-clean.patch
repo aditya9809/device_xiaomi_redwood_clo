@@ -1,0 +1,13 @@
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -2730,6 +2730,10 @@
+             // this to all single key gestures after moving Single key gestures to
+             // KeyGestureController.
+             if (getResolvedLongPressOnPowerBehavior() == LONG_PRESS_POWER_ASSISTANT) {
++                if (event.getAction() == ACTION_COMPLETE) {
++                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
++                            "Power - Long Press - Assistant");
++                }
+                 handleSingleKeyGestureInKeyGestureController(
+                         KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_ASSISTANT, event);
+                 return;
