@@ -1,0 +1,37 @@
+--- a/quickstep/src/com/android/quickstep/util/ContextualSearchHapticManager.kt
++++ b/quickstep/src/com/android/quickstep/util/ContextualSearchHapticManager.kt
+@@ -39,19 +39,23 @@
+
+     private val searchEffect = createSearchEffect()
+
+-    private fun createSearchEffect() =
+-        if (
+-            context
+-                .getSystemService(Vibrator::class.java)!!
+-                .areAllPrimitivesSupported(Composition.PRIMITIVE_TICK)
+-        ) {
+-            VibrationEffect.startComposition()
+-                .addPrimitive(Composition.PRIMITIVE_TICK, 0.35f)
++    private fun createSearchEffect(): VibrationEffect {
++        val vibrator = context.getSystemService(Vibrator::class.java)
++        if (vibrator?.hasAmplitudeControl() == true) {
++            // Sample a short raised cosine at segment midpoints, without a silent lead-in.
++            return VibrationEffect.createWaveform(
++                longArrayOf(5, 5, 5, 5, 5, 5, 5),
++                intArrayOf(2, 12, 26, 32, 26, 12, 2),
++                -1
++            )
++        }
++        if (vibrator?.areAllPrimitivesSupported(Composition.PRIMITIVE_TICK) == true) {
++            return VibrationEffect.startComposition()
++                .addPrimitive(Composition.PRIMITIVE_TICK, 0.15f)
+                 .compose()
+-        } else {
+-            // fallback for devices without composition support
+-            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+         }
++        return VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
++    }
+
+     /** Indicates that search has been invoked. */
+     fun vibrateForSearch() {

@@ -337,6 +337,21 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
                 false, false, open(Page.LAB));
         row(R.drawable.ic_thermal_gaming, Page.SESSIONS.title,
                 "Game sessions and screen-off battery use", false, true, open(Page.SESSIONS));
+        section("Sound");
+        row(R.drawable.parts_speaker, "Media tone",
+                "Warmth, speech clarity and softer treble for supported players",
+                true, true, () -> new AlertDialog.Builder(this).setTitle("Media tone")
+                        .setSingleChoiceItems(MediaTone.LABELS, MediaTone.selected(this),
+                                (dialog, choice) -> {
+                                    dialog.dismiss();
+                                    MediaTone.select(this, choice);
+                                    if (choice != 0 && !ProfileSwitch.enabled(this)) {
+                                        android.widget.Toast.makeText(this,
+                                                "Saved. Enable Xiaomi Parts to apply.",
+                                                android.widget.Toast.LENGTH_SHORT).show();
+                                    }
+                                })
+                        .setNegativeButton(android.R.string.cancel, null).show());
         section("Maintenance");
         row(R.drawable.parts_info, Page.HEALTH.title, "Audio, vibration, sensors and connectivity",
                 true, true, open(Page.HEALTH));
@@ -419,6 +434,8 @@ public class XiaomiPartsActivity extends CollapsingToolbarBaseActivity {
         row(R.drawable.parts_speaker, "Play test tone",
                 "Short beep on the media output. Disconnect headphones to test the speaker.",
                 true, false, checks::beep);
+        row(0, "Search and Assistant", "Preview the soft activation pulse", false, false,
+                () -> checks.haptic(3));
         row(0, "Soft tick", "A crisp, low intensity selection feel", false, false,
                 () -> checks.haptic(0));
         row(0, "Balanced click", "A clear everyday confirmation", false, false,

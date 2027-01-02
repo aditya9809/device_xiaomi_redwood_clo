@@ -27,5 +27,6 @@ public final class PartsApplication extends Application {
                 }
             }
         });
+        PartsGuard.run("media presets", () -> MediaTone.refresh(this));
     }
 }

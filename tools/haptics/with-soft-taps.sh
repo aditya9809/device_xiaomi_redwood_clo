@@ -22,7 +22,7 @@ apply_tap() {
     if git -C "$repo" apply --reverse --check "$dir/$name-clean.patch" 2>/dev/null; then
         return
     fi
-    for patch in "$dir/$name-upgrade.patch" "$dir/$name-clean.patch"; do
+    for patch in "$dir/$name-tick.patch" "$dir/$name-upgrade.patch" "$dir/$name-clean.patch"; do
         if git -C "$repo" apply --check "$patch" 2>/dev/null; then
             git -C "$repo" apply "$patch"
             repos+=("$repo")

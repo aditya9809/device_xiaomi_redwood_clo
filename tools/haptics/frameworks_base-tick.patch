@@ -1,0 +1,39 @@
+--- a/services/core/java/com/android/server/policy/PhoneWindowManager.java
++++ b/services/core/java/com/android/server/policy/PhoneWindowManager.java
+@@ -185,6 +185,7 @@
+ import android.os.UEventObserver;
+ import android.os.UserHandle;
+ import android.os.VibrationAttributes;
++import android.os.VibrationEffect;
+ import android.os.Vibrator;
+ import android.pocket.IPocketCallback;
+ import android.pocket.PocketManager;
+@@ -1616,6 +1617,18 @@
+         }
+     }
+
++    private void performAssistantLaunchHaptic() {
++        if (mVibrator == null || !mVibrator.hasAmplitudeControl()) {
++            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
++                    "Power - Long Press - Assistant");
++            return;
++        }
++        mVibrator.vibrate(VibrationEffect.createWaveform(
++                new long[] {5, 5, 5, 5, 5, 5, 5},
++                new int[] {2, 12, 26, 32, 26, 12, 2}, -1),
++                VibrationAttributes.createForUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK));
++    }
++
+     private void powerVeryLongPress() {
+         Slog.d(TAG, "powerVeryLongPress: "  + mVeryLongPressOnPowerBehavior);
+         switch (mVeryLongPressOnPowerBehavior) {
+@@ -2731,8 +2744,7 @@
+             // KeyGestureController.
+             if (getResolvedLongPressOnPowerBehavior() == LONG_PRESS_POWER_ASSISTANT) {
+                 if (event.getAction() == ACTION_COMPLETE) {
+-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
+-                            "Power - Long Press - Assistant");
++                    performAssistantLaunchHaptic();
+                 }
+                 handleSingleKeyGestureInKeyGestureController(
+                         KeyGestureEvent.KEY_GESTURE_TYPE_LAUNCH_ASSISTANT, event);
