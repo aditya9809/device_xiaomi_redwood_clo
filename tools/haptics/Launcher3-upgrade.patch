@@ -11,33 +11,29 @@
 -import kotlin.math.cos
 -import kotlin.math.pow
 -import kotlin.math.roundToInt
- 
+
  /** Manages haptics relating to Contextual Search invocations. */
  @LauncherAppSingleton
-@@ -42,78 +37,29 @@
+@@ -42,28 +37,24 @@
      private val vibratorWrapper: VibratorWrapper,
  ) {
- 
+
 -    private var searchEffect = createSearchEffect()
 +    private val searchEffect = createSearchEffect()
- 
--    private fun createSearchEffect(): VibrationEffect {
+
+     private fun createSearchEffect(): VibrationEffect {
 -        val vibrator = context.getSystemService(Vibrator::class.java)!!
 -        if (!vibrator.hasAmplitudeControl()) {
 -            // Preserve a reliable confirmation on actuators that cannot render an envelope.
 -            return VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
-+    private fun createSearchEffect() =
-+        if (
-+            context
-+                .getSystemService(Vibrator::class.java)!!
-+                .areAllPrimitivesSupported(Composition.PRIMITIVE_TICK)
-+        ) {
-+            VibrationEffect.startComposition()
-+                .addPrimitive(Composition.PRIMITIVE_TICK, 0.35f)
-+                .compose()
-+        } else {
-+            // fallback for devices without composition support
-+            VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
++        val vibrator = context.getSystemService(Vibrator::class.java)
++        if (vibrator?.hasAmplitudeControl() == true) {
++            // Sample a short raised cosine at segment midpoints, without a silent lead-in.
++            return VibrationEffect.createWaveform(
++                longArrayOf(5, 5, 5, 5, 5, 5, 5),
++                intArrayOf(2, 12, 26, 32, 26, 12, 2),
++                -1
++            )
          }
 -
 -        // A raised-cosine envelope avoids abrupt amplitude steps and stays finite at 1.2 seconds.
@@ -52,14 +48,19 @@
 -            val phase = index / (sampleCount - 1f)
 -            val envelope = (1f - cos(2f * PI.toFloat() * phase)) / 2f
 -            (envelope * peakAmplitude).roundToInt()
--        }
--    }
- 
++        if (vibrator?.areAllPrimitivesSupported(Composition.PRIMITIVE_TICK) == true) {
++            return VibrationEffect.startComposition()
++                .addPrimitive(Composition.PRIMITIVE_TICK, 0.15f)
++                .compose()
+         }
++        return VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
+     }
+
      /** Indicates that search has been invoked. */
-     fun vibrateForSearch() {
+@@ -71,49 +62,8 @@
          searchEffect.let { vibratorWrapper.vibrate(it) }
      }
- 
+
 -    /** Indicates that search will be invoked if the current gesture is maintained. */
 -    fun vibrateForSearchHint() {
 -        val navbarConfig = get()
@@ -105,6 +106,6 @@
 -    }
 +    // Keep the hold silent. Only confirm an actual invocation.
 +    fun vibrateForSearchHint() = Unit
- 
+
      companion object {
          @JvmField

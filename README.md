@@ -545,7 +545,13 @@ The wrapper temporarily patches Launcher3 and frameworks/base. It recognizes
 clean Calcite sources and the earlier 1.2-second gesture patches. It restores
 the previous source on exit, so use the wrapper for each build.
 
-Circle to Search stays silent during the hold and requests a single tick at
-0.35 scale on invocation, falling back to Android's predefined tick. The
-power button requests a system clock tick on Assistant gesture completion.
-Actual strength depends on the vibrator HAL and user settings.
+Circle to Search and the power Assistant request a 35 ms pulse on activation,
+with no silent lead-in and a peak amplitude of 32/255. Devices without amplitude
+control use a tick. Xiaomi Parts → Hardware checks previews the search pulse.
+The wrapper also accepts the previous tick-only version.
+
+Xiaomi Parts → Media tone uses Android Equalizer for active media sessions
+belonging to the current user. Warm, Clear speech and Soft treble use cuts only.
+Off is the default. Disable Xiaomi Parts or enter safe mode to release effects.
+Players with their own equalizer, unavailable session IDs or unsupported audio
+outputs may bypass presets. This does not install Xiaomi's Mi Sound engine.

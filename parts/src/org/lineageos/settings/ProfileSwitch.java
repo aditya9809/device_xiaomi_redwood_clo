@@ -46,6 +46,7 @@ public final class ProfileSwitch {
             SessionMonitor.INSTANCE.clear();
             ReportStore.pause();
         }
+        PartsGuard.run("media presets", () -> MediaTone.refresh(context));
         ThermalUtils.startService(context);
         PartsGuard.run("DC recovery", () -> DcDimmingUtils.restore(context));
         PartsGuard.run("DC tile", () -> DcDimmingTileService.updateTile(context));
@@ -66,6 +67,7 @@ public final class ProfileSwitch {
     static void set(Context context, boolean enabled) {
         if (safe(context)) return;
         PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(KEY, enabled).apply();
+        PartsGuard.run("media presets", () -> MediaTone.refresh(context));
         ThermalUtils.startService(context);
     }
 }

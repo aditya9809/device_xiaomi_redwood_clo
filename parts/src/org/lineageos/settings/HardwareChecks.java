@@ -99,9 +99,17 @@ final class HardwareChecks implements SensorEventListener {
         if (!PartsGuard.run("haptic preview", () -> {
             Vibrator vibrator = host.getSystemService(Vibrator.class);
             if (vibrator == null || !vibrator.hasVibrator()) throw new IllegalStateException();
-            int effect = style == 0 ? VibrationEffect.EFFECT_TICK
+            int effect = style == 0 || style == 3 ? VibrationEffect.EFFECT_TICK
                     : style == 1 ? VibrationEffect.EFFECT_CLICK : VibrationEffect.EFFECT_HEAVY_CLICK;
             VibrationEffect preview = VibrationEffect.createPredefined(effect);
+            if (style == 3 && vibrator.hasAmplitudeControl()) {
+                preview = VibrationEffect.createWaveform(new long[] {5, 5, 5, 5, 5, 5, 5},
+                        new int[] {2, 12, 26, 32, 26, 12, 2}, -1);
+            } else if (style == 3 && vibrator.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_TICK)) {
+                preview = VibrationEffect.startComposition()
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.15f).compose();
+            }
             vibrator.vibrate(preview,
                     VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH));
         })) unavailable();
