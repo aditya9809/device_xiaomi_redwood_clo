@@ -116,15 +116,19 @@ final class MediaTone extends AudioManager.AudioPlaybackCallback {
         Equalizer eq = new Equalizer(-1, id);
         try {
             if (!eq.hasControl() || eq.getEnabled()) return;
-            short floor = eq.getBandLevelRange()[0];
-            for (short band = 0; band < eq.getNumberOfBands(); band++) {
+            short[] range = eq.getBandLevelRange();
+            // A preset must never request gain or enable an unconfigured EQ.
+            short bands = eq.getNumberOfBands();
+            if (bands <= 0 || range[0] > 0 || range[1] < 0) return;
+            short floor = range[0];
+            for (short band = 0; band < bands; band++) {
                 int hz = eq.getCenterFreq(band) / 1000;
                 int cut = preset == 1 ? (hz < 250 ? 0 : hz < 3000 ? -150 : -250)
                         : preset == 2 ? (hz < 300 ? -350 : hz > 5000 ? -200 : 0)
                         : (hz < 2000 ? 0 : hz < 6000 ? -200 : -400);
                 eq.setBandLevel(band, (short) Math.max(floor, cut));
             }
-            if (!stopped && eq.setEnabled(true) == AudioEffect.SUCCESS) effects.put(id, eq);
+            if (!stopped && eq.hasControl() && eq.setEnabled(true) == AudioEffect.SUCCESS) effects.put(id, eq);
         } finally {
             if (effects.get(id) != eq) release(eq);
         }
