@@ -597,7 +597,7 @@
         <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia10" value="1" />
     </path>
     <path name="compress-voip-call speaker">
-        <ctl name="VOIP_EXT_EC MUX" value="PRI_TDM_TX_0" />
+        <ctl name="VOIP_EXT_EC MUX" value="PRI_TDM_RX_0" />
         <ctl name="PRI_TDM_RX_0_Voice Mixer Voip" value="1" />
         <ctl name="Voip_Tx Mixer TX_CDC_DMA_TX_3_Voip" value="1" />
     </path>
@@ -618,13 +618,13 @@
         <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia5" value="1" />
     </path>
     <path name="audio-ull-playback handset">
-        <path name="audio-ull-playback headphones" />
+        <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia8" value="1" />
     </path>
     <path name="compress-offload-playback handset">
-        <path name="compress-offload-playback headphones" />
+        <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia4" value="1" />
     </path>
     <path name="compress-offload-playback2 handset">
-        <path name="compress-offload-playback2 headphones" />
+        <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia7" value="1" />
     </path>
     <path name="compress-offload-playback3 handset">
         <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia10" value="1" />
@@ -1895,8 +1895,12 @@
     <path name="hfp-sco-wb headphones">
         <path name="hfp-sco headphones" />
     </path>
+    <path name="compress-voip-call handset">
+        <ctl name="PRI_TDM_RX_0_Voice Mixer Voip" value="1" />
+        <ctl name="Voip_Tx Mixer TX_CDC_DMA_TX_3_Voip" value="1" />
+    </path>
     <path name="compress-voip-call">
-        <ctl name="WSA_CDC_DMA_RX_0_Voice Mixer Voip" value="1" />
+        <ctl name="PRI_TDM_RX_0_Voice Mixer Voip" value="1" />
         <ctl name="Voip_Tx Mixer TX_CDC_DMA_TX_3_Voip" value="1" />
     </path>
     <path name="compress-voip-call bt-a2dp">
@@ -1943,7 +1947,8 @@
         <path name="compress-voip-call"/>
     </path>
     <path name="voicemmode1-call">
-        <ctl name="WSA_CDC_DMA_RX_0_Voice Mixer VoiceMMode1" value="1" />
+        <ctl name="VOC_EXT_EC MUX" value="PRI_TDM_RX_0" />
+        <ctl name="PRI_TDM_RX_0_Voice Mixer VoiceMMode1" value="1" />
         <ctl name="VoiceMMode1_Tx Mixer TX_CDC_DMA_TX_3_MMode1" value="1" />
     </path>
     <path name="voicemmode1-call handset">
@@ -2021,7 +2026,7 @@
         <path name="voicemmode1-call"/>
     </path>
     <path name="voicemmode2-call">
-        <ctl name="WSA_CDC_DMA_RX_0_Voice Mixer VoiceMMode2" value="1" />
+        <ctl name="PRI_TDM_RX_0_Voice Mixer VoiceMMode2" value="1" />
         <ctl name="VoiceMMode2_Tx Mixer TX_CDC_DMA_TX_3_MMode2" value="1" />
     </path>
     <path name="voicemmode2-call headphones">
@@ -3251,6 +3256,9 @@
     </path>
     <path name="audio-ull-playback speaker-safe-and-bt-a2dp">
         <path name="audio-ull-playback speaker-and-bt-a2dp" />
+    </path>
+    <path name="mmap-playback speaker">
+        <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia16" value="1" />
     </path>
     <path name="mmap-playback">
         <ctl name="PRI_TDM_RX_0 Audio Mixer MultiMedia16" value="1" />
